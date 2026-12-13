@@ -88,7 +88,27 @@ def iv(df, spec):
     tabs.append(tests_table(rows))
     summary = [stat("Observations", r["n"]), stat("2SLS estimate", r["tsls"]["est"]), stat("OLS estimate", r["ols"]["est"]),
                stat("First-stage F", r["first_stage"]["F"]), stat("Weak instrument", "yes" if r["weak"] else "no")]
-    return result("iv", f"Instrumental variables: effect of {r['treat']} on {r['outcome']}", r["n"], summary, tabs)
+    _ivo = None
+    try:
+        from . import _fitstats as FS
+        from scipy import stats
+        st_ = r.get("_stats")
+        if st_:
+            yv_, e_ = np.asarray(st_["y"], float), np.asarray(st_["e"], float); n_ = len(e_); k_ = st_["k"]
+            ssr_ = float(e_ @ e_); tss_ = float(((yv_ - yv_.mean()) ** 2).sum())
+            _ivo = FS.stats_block("Two-stage least squares (instrumental variables), HC1 standard errors", r["outcome"],
+                                  [[f"Wald chi2({st_['wald_df']})", f(st_["wald"], 4)], ["Prob > chi2", f(float(stats.chi2.sf(st_["wald"], st_["wald_df"])), 6)],
+                                   ["R-squared", f(1 - ssr_ / tss_, 6)], ["Root MSE", f(np.sqrt(ssr_ / n_), 6)], ["Sum squared resid", f(ssr_, 6)]],
+                                  [["Number of obs", n_], ["Estimated coefficients", k_], ["Instruments (excluded)", len(r["instruments"])],
+                                   ["Instrumented", r["treat"]], ["Mean dependent var", f(float(yv_.mean()), 6)], ["S.D. dependent var", f(float(yv_.std(ddof=1)), 6)]],
+                                  "Residuals of the structural equation use the observed treatment, so R-squared has no goodness-of-fit meaning for 2SLS "
+                                  "and can be negative. The Wald test covers the treatment and the controls.")
+    except Exception:
+        _ivo = None
+    _r = result("iv", f"Instrumental variables: effect of {r['treat']} on {r['outcome']}", r["n"], summary, tabs)
+    if _ivo:
+        _r["estimation_output"] = _ivo
+    return _r
 
 
 # ------------------------------------------------------------------------------------------------ designs over time
