@@ -562,7 +562,16 @@ def _ms_output(model_id, title, fit, names, p, K, kind, labels, units, extra_not
              "Maximum likelihood by the EM algorithm (Hamilton filter, Kim smoother) from several starting values; regimes are ordered by the "
              "intercept of the first variable. Standard errors come from the numerical Hessian of the log-likelihood at the EM estimates. Impulse responses are regime-specific "
              "Cholesky responses (no switching over the horizon)."] + extra_notes
-    return result(model_id, title, nobs, summary, tabs, charts, notes)
+    out = result(model_id, title, nobs, summary, tabs, charts, notes)
+    try:
+        from . import _fitstats as FS
+        out["estimation_output"] = FS.stats_block(f"Markov-switching VAR ({kind}), {K} regimes, maximum likelihood (EM)", None,
+            [["Log likelihood", f(llf, 4)], ["Log likelihood (linear VAR)", f(lin, 4)], ["LR statistic (switching vs linear)", f(LR, 4)]],
+            [["Included observations", int(nobs)], ["Estimated parameters", int(npar)], ["Lags", p]] + FS.ic(llf, nobs, npar),
+            "Parameters: intercepts, autoregressive coefficients, covariance matrices (as switching) and K(K-1) transition probabilities.")
+    except Exception:
+        pass
+    return out
 
 
 def _kind(spec):

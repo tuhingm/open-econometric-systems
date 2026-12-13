@@ -188,7 +188,19 @@ def pthresh(df, spec):
     if p2 is not None:
         notes.append("The second-threshold test and interval fix the first threshold at its estimate, which is valid because that estimate converges faster than the second.")
     notes.append("The F statistic and the confidence interval assume homoskedastic errors within units; the bootstrap draws errors with the unit's own residual variance structure. Use the clustered standard errors for the slopes.")
-    return result("pthresh", f"Panel threshold regression: {y}", n, summary, tabs, charts, notes)
+    _pto = None
+    try:
+        from . import _fitstats as FS
+        _pto = FS.stats_block(f"Panel threshold regression (fixed effects), {R} regimes", y,
+                              FS.wald_rows(np.asarray(b, float), np.diag(np.asarray(se, float) ** 2)) + [["Threshold variable", qv], ["Thresholds found", n_thr]],
+                              [["Number of obs", n]] + FS.group_rows(u),
+                              "Wald test of the regime slopes with the clustered variances (off-diagonal terms not used).")
+    except Exception:
+        _pto = None
+    _r = result("pthresh", f"Panel threshold regression: {y}", n, summary, tabs, charts, notes)
+    if _pto:
+        _r["estimation_output"] = _pto
+    return _r
 
 
 def _min_regime(q, gs, m):

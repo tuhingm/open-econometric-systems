@@ -754,7 +754,8 @@ def _its(P, G):
         plac.append(dict(at=labs[gp], est=_f(bb[2]), se=_f(math.sqrt(VV[2, 2])), p=_f(_p2(bb[2] / math.sqrt(VV[2, 2])), 4)))
     out = dict(g=g, g_label=labs[g], T=T, series=[_f(v) for v in yv], counterfactual=[_f(v) for v in cf], labels=labs,
                coefs=coefs, seasonal=season is not None, dw=_f(dw, 3), nw_lags=L, placebo=plac,
-               mean_pre=_f(float(yv[:g].mean())), avg_effect=_f(float(np.mean(yv[g:] - cf[g:]))))
+               mean_pre=_f(float(yv[:g].mean())), avg_effect=_f(float(np.mean(yv[g:] - cf[g:]))),
+               y_raw=[float(v) for v in yv], resid=[float(v) for v in e], k=int(X.shape[1]))
     return out
 
 

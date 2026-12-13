@@ -259,6 +259,11 @@ def svvar(df, spec):
     Am = keepA.mean(0)
     Hm = np.median(keepH, 0)
     std_shocks = ((Yt - X @ Bm) @ Am.T) / np.exp(Hm / 2)
+    try:
+        from . import _fitstats as FS
+        FS.offer(FS.var_equation_block(names, Yt, X, Bm, None, f"BVAR({p}) with stochastic volatility, {len(keepB)} posterior draws"))
+    except Exception:
+        pass
     tabs.append(D.resid_tests(std_shocks, [f"shock {v}" for v in names], title="Diagnostics of the standardised structural shocks"))
     tabs[-1]["note"] = "Shocks divided by their estimated volatility should be white noise and close to normal if the volatility model fits; compare with a constant-volatility VAR, where ARCH tests usually reject."
     vol = np.exp(keepH / 2)
@@ -422,6 +427,11 @@ def mfbvar(df, spec):
     Ylat[:, nm:] = np.median(keepY, 0)
     Yl, Xl = lagmat(Ylat, p)
     tabs.append(D.resid_tests(Yl - Xl @ Bm, names, title="Residual diagnostics of the monthly VAR (posterior means)"))
+    try:
+        from . import _fitstats as FS
+        FS.offer(FS.var_equation_block(names, Yl, Xl, Bm, None, f"Mixed-frequency BVAR({p}), monthly VAR with quarterly series at the posterior median of their latent monthly values"))
+    except Exception:
+        pass
     h = int_option(spec, "horizon", 24, 1, 60, "IRF horizon")
     I = np.array([irf(keepB[q], keepS[q], n, p, h) for q in range(ndraw)])
     charts += irf_charts(I, names, h, shocks=[n - 1] if n > 2 else None, max_charts=6)

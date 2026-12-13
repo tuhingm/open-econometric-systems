@@ -337,6 +337,14 @@ def bayes_reg(df, spec):
     tdiag = resid_tests(e[:, None], ["residual"], title="Residual diagnostics (at the posterior mean)")
     tdiag["rows"].append(test_row("Breusch-Pagan heteroskedasticity", bp[0], bp[1], "H0: constant variance; if rejected, the normal likelihood understates the uncertainty"))
     tabs.append(tdiag)
+    try:
+        from . import _fitstats as FS
+        L_, R_ = FS.resid_rows(Y, e, k)
+        FS.offer(FS.stats_block("Bayesian linear regression (" + ("exact conjugate posterior" if method == "conjugate" else "Gibbs sampler") + ")", y,
+                                L_ + [["OLS R-squared (for comparison)", f(float(ols.rsquared), 6)]], R_,
+                                "Fit statistics at the posterior mean of the coefficients; the Gaussian log likelihood is evaluated there."))
+    except Exception:
+        pass
     summary = [stat("Observations", n), stat("Prior", "g-prior" if prior == "gprior" else "normal"),
                stat("Method", "exact (conjugate)" if method == "conjugate" else "Gibbs sampler")] + summary
     notes.append("Inverse-gamma(0.01, 0.01) prior on the error variance.")
@@ -438,6 +446,11 @@ def _var_common_out(names, p, Bs, Ss, Yt, X, Y, labels, spec, h, title_extra="",
     Bm, Sm = Bs.mean(0), Ss.mean(0)
     Yl, Xl = lagmat(Y, p)
     tabs.append(D.resid_tests(Yl - Xl @ Bm, names, title="Residual diagnostics (at the posterior mean)"))
+    try:
+        from . import _fitstats as FS
+        FS.offer(FS.var_equation_block(names, Yl, Xl, Bm, Sm, f"Bayesian VAR({p}), {len(Bs)} posterior draws" + (" (Gibbs sampler)" if gibbs else "")))
+    except Exception:
+        pass
     I = np.array([irf(Bs[d], Ss[d], n, p, h) for d in range(len(Bs))])
     tabs.append(D.fevd_table(I, names))
     if evaluate and len(Y) > 60:
@@ -562,6 +575,11 @@ def favar(df, spec):
     for i, v in enumerate(yv):
         tabs.append(post_table(f"Equation: {v}", reg_names(names, p), Bs[:, :, K + i]))
     tabs.append(D.resid_tests(Yt - X @ Bs.mean(0), names, title="Residual diagnostics of the FAVAR (at the posterior mean)"))
+    try:
+        from . import _fitstats as FS
+        FS.offer(FS.var_equation_block(names, Yt, X, Bs.mean(0), Ss.mean(0), f"FAVAR({p}) with {K} factor(s), {len(Bs)} posterior draws"))
+    except Exception:
+        pass
     tabs.append(D.fevd_table(I, names))
     summary = [stat("Observations", len(Yt)), stat("Factors", K), stat("Informational series", len(xv)), stat("Variance explained", float(share[:K].sum()), 3),
                stat("Prior", PRIORS[prior])]
@@ -692,13 +710,28 @@ def tvar(df, spec):
                    ["Log Bayes factor, threshold vs linear VAR", f(float(np.log(np.exp(P - P.max()).mean()) + P.max() - lin), 3)]],
                   f"Regime is high when {zname}(t - d) > r. Bayes factor averages the marginal likelihood over the grid (uniform prior).")]
     I_reg = {}
+    _treg = []
     h = int_option(spec, "horizon", 20, 1, 60, "IRF horizon")
     for lab, mask in (("low", ~hi), ("high", hi)):
         pst = nw_posterior(Yt[mask], X[mask], B0, Phi0, S0, a0)
         Bs, Ss = nw_draws(*pst, ndraw, rng)
+        _treg.append((lab, mask, Bs.mean(0), Ss.mean(0)))
         for i, v in enumerate(names):
             tabs.append(post_table(f"{lab.capitalize()} regime, equation: {v}", reg_names(names, p), Bs[:, :, i]))
         I_reg[lab] = np.array([irf(Bs[q], Ss[q], n, p, h) for q in range(ndraw)])
+    try:
+        from . import _fitstats as FS
+        _blk = None
+        for lab_, m_, Bm_, Sm_ in _treg:
+            b_ = FS.var_equation_block(names, Yt[m_], X[m_], Bm_, Sm_, f"Threshold BVAR({p}), threshold {zname}(t-{dl}) = {r:.4g}")
+            b_[1]["title"] = f"Equation statistics, {lab_} regime (at the posterior mean)"
+            b_[2]["title"] = f"System statistics, {lab_} regime"
+            _blk = b_ if _blk is None else _blk + b_[1:]
+        if _blk:
+            _blk[0]["rows"][1] = ["Included observations", int(len(Yt))]
+            FS.offer(_blk)
+    except Exception:
+        pass
     charts = []
     pr = {}
     for (q, wi) in zip(post, w):
