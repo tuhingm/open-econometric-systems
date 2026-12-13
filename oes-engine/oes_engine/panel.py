@@ -9,7 +9,7 @@ import pandas as pd
 from scipy import stats
 
 from . import _diff_gmm, _panel_core, _panel_tests
-from .core import (OESError, as_list, chart, coef_table, distinct, f, int_option, need, numeric, result, stat, table,
+from .core import (OESError, as_list, chart, coef_table, distinct, f, int_option, need, numeric, report_test, result, stat, table,
                    test_row, tests_table)
 
 
@@ -101,6 +101,61 @@ def _cd_residuals(d, e):
     return test_row("Pesaran CD on residuals", cd, p, f"H0: no cross-sectional dependence; mean |rho| = {f(r, 3)}") if cd is not None else None
 
 
+# ------------------------------------------------------------------------------------------------ panel statistics block
+def _xt_output(d, y, x, unit, time, b, V, kind, method, extra=(), wald="F", wald_df2=None, sigmas=None, r2w_two_way=None):
+    """Header and statistics of a linear panel model. b, V: slope coefficients (no constant) and their covariance."""
+    u = d["_u"].to_numpy()
+    Y = d[y].to_numpy(float)
+    Xv = d[x].to_numpy(float)
+    xb = Xv @ b
+    gy = pd.Series(Y).groupby(u).transform("mean").to_numpy()
+    gxb = pd.Series(xb).groupby(u).transform("mean").to_numpy()
+    corr2 = lambda a, c: float(np.corrcoef(a, c)[0, 1] ** 2) if np.std(a) > 0 and np.std(c) > 0 else None
+    r2w = corr2(Y - gy, xb - gxb)
+    ub = pd.Series(Y).groupby(u).mean().to_numpy(), pd.Series(xb).groupby(u).mean().to_numpy()
+    r2b = corr2(*ub)
+    r2o = corr2(Y, xb)
+    Ti = np.bincount(u)
+    N = len(Ti)
+    k = len(b)
+    rows = [["Group variable", unit, "Number of obs", len(d)],
+            ["Time variable", time, "Number of groups", N],
+            (["R-squared within (two-way demeaned)", f(r2w_two_way, 4), "Obs per group: min", int(Ti.min())] if r2w_two_way is not None else
+             ["R-squared within", f(r2w, 4), "Obs per group: min", int(Ti.min())]),
+            ["R-squared between", f(r2b, 4), "Obs per group: avg", f(Ti.mean(), 1)],
+            ["R-squared overall", f(r2o, 4), "Obs per group: max", int(Ti.max())]]
+    try:
+        W = float(b @ np.linalg.pinv(V) @ b)
+        if wald == "F":
+            df2 = wald_df2 if wald_df2 else (N - 1 if kind == "clustered" else len(d) - k)
+            Fv = W / k
+            rows.append([f"F({k}, {df2})", f(Fv, 4), "Prob > F", f(stats.f.sf(Fv, k, df2), 4)])
+            report_test(name="Joint significance of the regressors (Wald)", h0="all slope coefficients are zero",
+                        h1="at least one slope coefficient is non-zero", aux=None, extra=[["Covariance", COV_LABEL[kind]]], main=0,
+                        rows=[{"label": f"F({k}, {df2})", "stat": Fv, "dist": "F", "df": (k, df2), "p": float(stats.f.sf(Fv, k, df2)),
+                               "crit": [float(stats.f.ppf(1 - a, k, df2)) for a in (0.10, 0.05, 0.01)]}])
+        else:
+            rows.append([f"Wald chi2({k})", f(W, 4), "Prob > chi2", f(stats.chi2.sf(W, k), 4)])
+            report_test(name="Joint significance of the regressors (Wald)", h0="all slope coefficients are zero",
+                        h1="at least one slope coefficient is non-zero", aux=None, extra=[["Covariance", COV_LABEL[kind]]], main=0,
+                        rows=[{"label": f"Wald chi2({k})", "stat": W, "dist": "chi2", "df": k, "p": float(stats.chi2.sf(W, k)),
+                               "crit": [float(stats.chi2.ppf(1 - a, k)) for a in (0.10, 0.05, 0.01)]}])
+    except Exception:
+        pass
+    if sigmas:
+        su, se, extra_corr = sigmas
+        rows.append(["sigma_u", f(su, 6), "sigma_e", f(se, 6)])
+        rows.append(["rho (share of variance due to u_i)", f(su ** 2 / (su ** 2 + se ** 2), 6),
+                     "corr(u_i, Xb)" if extra_corr is not None else "", f(extra_corr, 4) if extra_corr is not None else ""])
+    rows += [list(r) for r in extra]
+    head = table("Estimation summary", ["Item", "Value"], [["Dependent variable", y], ["Method", method],
+                 ["Standard errors", COV_LABEL[kind]], ["Panel", "balanced" if Ti.min() == Ti.max() else "unbalanced"]])
+    st = table("Panel regression statistics", ["Statistic", "Value", "Statistic", "Value"], rows,
+               "R-squared within, between and overall are squared correlations of y with the linear prediction from the slopes, "
+               "computed for the fitted slopes.")
+    return [head, st]
+
+
 # ------------------------------------------------------------------------------------------------ static models
 def _within(d, y, x, time_effects):
     u, t = d["_u"].to_numpy(), d["_ti"].to_numpy()
@@ -152,7 +207,11 @@ def pols(df, spec):
     r2 = 1 - ssr_p / float(((Y - Y.mean()) ** 2).sum())
     tabs = [coef_table(names, b, np.sqrt(np.diag(V)), dist="t", df=n - k, note=f"Standard errors: {COV_LABEL[kind]}."), tests_table(rows)]
     summary = [stat("Observations", n), stat("Units", N), stat("Periods", T), stat("R-squared", r2)]
-    return result("pols", f"Pooled OLS: {y}", n, summary, tabs)
+    out = result("pols", f"Pooled OLS: {y}", n, summary, tabs)
+    rmse = np.sqrt(ssr_p / (n - k))
+    out["estimation_output"] = _xt_output(d, y, x, unit, time, b[1:], V[1:, 1:], kind, "Pooled OLS", wald_df2=None,
+                                          extra=[["Root MSE", f(rmse, 6), "Sum squared resid", f(ssr_p, 6)]])
+    return out
 
 
 def fe(df, spec, model_id="fe", title="Fixed effects"):
@@ -189,7 +248,19 @@ def fe(df, spec, model_id="fe", title="Fixed effects"):
     tabs = [coef_table(x, b, np.sqrt(np.diag(V)), dist="t", df=df2, note=note + f" {eff.capitalize()} effects absorbed."), tests_table(rows)]
     summary = [stat("Observations", n), stat("Units", N), stat("Periods", T), stat("Within R-squared", r2w),
                stat("Effects", eff)]
-    return result(model_id, f"{title}: {y}", n, summary, tabs)
+    out = result(model_id, f"{title}: {y}", n, summary, tabs)
+    Xv = d[x].to_numpy(float)
+    cst = float(Y.mean() - Xv.mean(0) @ b)
+    ui = pd.Series(Y - Xv @ b).groupby(d["_u"].to_numpy()).transform("mean").to_numpy() - cst
+    se_ = np.sqrt(ssr_f / df2)
+    su_ = float(np.std(pd.Series(ui).groupby(d["_u"].to_numpy()).first().to_numpy(), ddof=1))
+    corr_ = float(np.corrcoef(ui, Xv @ b)[0, 1]) if np.std(ui) > 0 else None
+    out["estimation_output"] = _xt_output(d, y, x, unit, time, b, V, kind,
+                                          f"Fixed effects (within), {eff} effects" + (", time dummies not shown" if te else ""),
+                                          wald_df2=None if kind == "clustered" else df2, sigmas=(su_, se_, corr_),
+                                          r2w_two_way=r2w if te else None,
+                                          extra=[["Constant (average of the unit effects)", f(cst, 6), "Sum squared resid (within)", f(ssr_f, 6)]])
+    return out
 
 
 def fedk(df, spec):
@@ -268,7 +339,13 @@ def re(df, spec):
             tests_table(rows)]
     summary = [stat("Observations", n), stat("Units", N), stat("Periods", T), stat("sigma2 unit effect", s2u),
                stat("sigma2 idiosyncratic", s2e), stat("rho", s2u / (s2u + s2e)), stat("theta (median)", float(np.median(theta)))]
-    return result("re", f"Random effects (GLS): {y}", n, summary, tabs)
+    out = result("re", f"Random effects (GLS): {y}", n, summary, tabs)
+    th = np.asarray(theta)
+    out["estimation_output"] = _xt_output(d, y, x, unit, time, b[1:], V[1:, 1:], kind, "Random effects GLS (Swamy-Arora)", wald="chi2",
+                                          sigmas=(np.sqrt(s2u), np.sqrt(s2e), None),
+                                          extra=[["corr(u_i, X)", "0 (assumed)", "theta: min / median / max",
+                                                  f"{f(th.min(), 4)} / {f(float(np.median(th)), 4)} / {f(th.max(), 4)}"]])
+    return out
 
 
 def fd(df, spec):
@@ -298,7 +375,23 @@ def fd(df, spec):
                        note=f"Standard errors: {COV_LABEL[kind]}" + (f", bandwidth {L}" if kind == "dk" else "") + ". The constant is the average trend."),
             tests_table(rows)]
     r2 = 1 - float(e @ e) / float(((Y - Y.mean()) ** 2).sum())
-    return result("fd", f"First differences: D.{y}", len(Y), [stat("Observations", len(Y)), stat("Units", N), stat("R-squared", r2)], tabs)
+    out = result("fd", f"First differences: D.{y}", len(Y), [stat("Observations", len(Y)), stat("Units", N), stat("R-squared", r2)], tabs)
+    k_ = X.shape[1]
+    hd = table("Estimation summary", ["Item", "Value"], [["Dependent variable", f"D.{y}"], ["Method", "First differences (OLS on changes)"],
+               ["Standard errors", COV_LABEL[kind] + (f", bandwidth {L}" if kind == "dk" else "")], ["Observations (after differencing)", len(Y)], ["Units", N]])
+    try:
+        Wf = float(b[1:] @ np.linalg.pinv(V[1:, 1:]) @ b[1:]) / (k_ - 1)
+        df2_ = N - 1 if kind == "clustered" else len(Y) - k_
+        frow = [f"F({k_ - 1}, {df2_})", f(Wf, 4), "Prob > F", f(stats.f.sf(Wf, k_ - 1, df2_), 4)]
+    except Exception:
+        frow = ["F", None, "Prob > F", None]
+    ssr_ = float(e @ e)
+    st_ = table("Regression statistics", ["Statistic", "Value", "Statistic", "Value"],
+                [["R-squared", f(r2, 6), "Adj. R-squared", f(1 - (1 - r2) * (len(Y) - 1) / (len(Y) - k_), 6)], frow,
+                 ["Root MSE", f(np.sqrt(ssr_ / (len(Y) - k_)), 6), "Sum squared resid", f(ssr_, 6)],
+                 ["Mean of D.y", f(Y.mean(), 6), "S.D. of D.y", f(Y.std(ddof=1), 6)]])
+    out["estimation_output"] = [hd, st_]
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ dynamic and heterogeneous panels
@@ -331,7 +424,22 @@ def diff_gmm(df, spec):
         notes.append(f"There are more instruments ({r['instruments']}) than units ({r['units']}): consider collapsing the instruments or limiting the lags.")
     tabs = [_df_table(tb.loc[keep], "Difference GMM estimates (one-step, robust)", "Year dummies included but not shown."), tests_table(rows)]
     summary = [stat("Observations", r["nobs"]), stat("Units", r["units"]), stat("Instruments", r["instruments"])]
-    return result("diff_gmm", f"Difference GMM: {y}", r["nobs"], summary, tabs, notes=notes)
+    _go = None
+    try:
+        from . import _fitstats as FS
+        tbk = tb.loc[keep]
+        _go = FS.stats_block("Arellano-Bond difference GMM, one-step with robust standard errors", y,
+                             [["Number of instruments", r["instruments"]], ["Hansen J statistic", f(h, 4)], ["Prob > chi2", f(ph, 4)],
+                              ["AR(1) z", f(r["ar1"][0], 4)], ["AR(2) z", f(r["ar2"][0], 4)]],
+                             [["Number of obs", r["nobs"]], ["Number of groups", r["units"]], ["Obs per group: avg", f(r["nobs"] / r["units"], 2)],
+                              ["Coefficients shown", len(tbk)], ["Instruments / groups", f(r["instruments"] / r["units"], 3)]],
+                             "A ratio of instruments to groups above 1 weakens the Hansen test (Roodman 2009).")
+    except Exception:
+        _go = None
+    _r = result("diff_gmm", f"Difference GMM: {y}", r["nobs"], summary, tabs, notes=notes)
+    if _go:
+        _r["estimation_output"] = _go
+    return _r
 
 
 def _long_panel_tests(d, unit, y, x):
@@ -372,7 +480,19 @@ def mg(df, spec):
     names = d.drop_duplicates("_u").set_index("_u")[unit].astype(str)
     s = U[x[0]].sort_values()
     charts = [chart(f"Unit slopes of {x[0]} (sorted)", [names.get(i, str(i)) for i in s.index], [(x[0], s.values)], "unit", "slope", kind="bar")]
-    return result("mg", f"{title}: {y}", len(d), [stat("Units used", r["n"]), stat("Periods", T), stat("Observations", len(d))], tabs, charts)
+    _mo = None
+    try:
+        from . import _fitstats as FS
+        Ux = U[x].dropna()
+        _mo = FS.stats_block(title, y, FS.wald_rows(Ux.mean().to_numpy(), Ux.cov().to_numpy() / len(Ux)),
+                             [["Number of obs", len(d)]] + FS.group_rows(d["_u"].to_numpy()) + [["Units with unit-by-unit estimates", r["n"]]],
+                             "Wald test of the mean-group slopes with the mean-group covariance (variance of the unit slopes / N).")
+    except Exception:
+        _mo = None
+    _r = result("mg", f"{title}: {y}", len(d), [stat("Units used", r["n"]), stat("Periods", T), stat("Observations", len(d))], tabs, charts)
+    if _mo:
+        _r["estimation_output"] = _mo
+    return _r
 
 
 def pmg(df, spec):
@@ -399,7 +519,20 @@ def pmg(df, spec):
              "of adjustment differ by unit (Pesaran, Shin and Smith 1999)."]
     summary = [stat("Units", res["pmg"]["n"]), stat("Periods", T), stat("PMG speed of adjustment", float(phi)),
                stat("PMG iterations", res["pmg"].get("iterations", 0))]
-    return result("pmg", f"Panel ARDL (PMG / MG / DFE): {y}", len(d), summary, tabs, notes=notes)
+    _po = None
+    try:
+        from . import _fitstats as FS
+        th_ = np.asarray(res[main]["theta"], float).ravel(); V_ = np.asarray(res[main]["V"], float)
+        _po = FS.stats_block(f"{lab[main]} (panel ARDL(1,1) in error-correction form)", y,
+                             FS.wald_rows(th_, V_[:len(th_), :len(th_)]) + [["Speed of adjustment (" + main.upper() + ")", f(float(res[main]["phi"]["coef"].iloc[0]), 6)]],
+                             [["Number of obs", len(d)]] + FS.group_rows(d["_u"].to_numpy()),
+                             "Wald test of the long-run coefficients.")
+    except Exception:
+        _po = None
+    _r = result("pmg", f"Panel ARDL (PMG / MG / DFE): {y}", len(d), summary, tabs, notes=notes)
+    if _po:
+        _r["estimation_output"] = _po
+    return _r
 
 
 def csardl(df, spec):
@@ -417,4 +550,14 @@ def csardl(df, spec):
             tests_table(_long_panel_tests(d, unit, y, x), "Cross-sectional dependence and slope heterogeneity")]
     notes = ["Chudik, Mohaddes, Pesaran and Raissi (2016): unit-by-unit ARDL(1,1) augmented with current and lagged cross-sectional "
              "averages of all variables, which absorb common shocks; mean-group standard errors."]
-    return result("csardl", f"CS-ARDL: {y}", len(d), [stat("Units used", r["n"]), stat("Periods", T), stat("Average lags", r["pt"])], tabs, notes=notes)
+    _co = None
+    try:
+        from . import _fitstats as FS
+        _co = FS.stats_block("CS-ARDL(1,1), mean group with cross-sectional averages", y, [["Lags of the cross-sectional averages", r["pt"]], ["Units with estimates", r["n"]]],
+                             [["Number of obs", len(d)]] + FS.group_rows(d["_u"].to_numpy()))
+    except Exception:
+        _co = None
+    _r = result("csardl", f"CS-ARDL: {y}", len(d), [stat("Units used", r["n"]), stat("Periods", T), stat("Average lags", r["pt"])], tabs, notes=notes)
+    if _co:
+        _r["estimation_output"] = _co
+    return _r

@@ -206,7 +206,24 @@ def svar(df, spec):
     tabs.append(tests_table(diag, "Instrument and stability" if method == "proxy" else "Stability"))
     if spec.get("transform", "levels") == "diff":
         notes.append("The variables were first-differenced; responses are of the changes. Cumulate them for the level.")
-    return result("svar", f"Structural VAR ({IDENT[method]})", len(U), summary, tabs, charts, notes)
+    _vo = None
+    try:
+        from . import _fitstats as FS
+        U_ = np.asarray(U, float); T_, K_ = U_.shape
+        S_ = U_.T @ U_ / T_
+        sgn_, ld_ = np.linalg.slogdet(S_)
+        ll_ = -T_ / 2 * (K_ * (1 + np.log(2 * np.pi)) + ld_)
+        kpar = K_ * (K_ * p + 1)
+        _vo = FS.stats_block(f"Structural VAR ({IDENT[method]}), reduced form by OLS with {p} lag(s)", None,
+                             [["Log likelihood (Gaussian)", f(ll_, 4)], ["Determinant resid covariance (ML)", f(float(np.exp(ld_)), 10)], ["Log determinant", f(float(ld_), 6)]],
+                             [["Included observations", T_], ["Variables", K_], ["Lags", p], ["Coefficients (system)", kpar]] + FS.ic(ll_, T_, kpar),
+                             "Statistics of the reduced-form VAR; the identification does not change the likelihood when the model is exactly identified.")
+    except Exception:
+        _vo = None
+    _r = result("svar", f"Structural VAR ({IDENT[method]})", len(U), summary, tabs, charts, notes)
+    if _vo:
+        _r["estimation_output"] = _vo
+    return _r
 
 
 def _companion(A):

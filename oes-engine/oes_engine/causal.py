@@ -171,7 +171,20 @@ def its(df, spec):
     summary = [stat("Periods", r["T"]), stat("Intervention", r["g_label"]), stat("Pre-period mean", r["mean_pre"]), stat("Average effect", r["avg_effect"])]
     charts = [chart("Observed series and counterfactual", r["labels"], [("observed", r["series"]), ("counterfactual", r["counterfactual"])])]
     notes = ["With several units, the treated units' average is analysed as one series."] if P["d"]["_u"].nunique() > 1 else []
-    return result("its", f"Interrupted time series: {P['y']}", r["T"], summary, tabs, charts, notes)
+    _io = None
+    try:
+        from . import _fitstats as FS
+        L_, R_ = FS.resid_rows(r["y_raw"], r["resid"], r["k"], ts=True)
+        _io = FS.stats_block("Segmented regression (least squares, Newey-West standard errors)", P["y"], L_, R_)
+        c_ = FS.correlogram(r["resid"])
+        if c_:
+            _io.append(c_)
+    except Exception:
+        _io = None
+    _r = result("its", f"Interrupted time series: {P['y']}", r["T"], summary, tabs, charts, notes)
+    if _io:
+        _r["estimation_output"] = _io
+    return _r
 
 
 def scm(df, spec):

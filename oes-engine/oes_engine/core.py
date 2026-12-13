@@ -115,7 +115,39 @@ def table(title, columns, rows, note=None):
     return t
 
 
-def test_row(name, statistic, p, extra="", nd=4):
+# Every test built with test_row is also recorded, unrounded, while a model runs (see run() in __init__.py), so that
+# the interpretation layer can print a full test report (distribution, critical values, decision) for every model.
+import contextvars
+_TESTS = contextvars.ContextVar("oes_tests", default=None)
+
+
+def start_test_log():
+    tok = _TESTS.set([])
+    return tok
+
+
+def stop_test_log(tok):
+    log = _TESTS.get() or []
+    _TESTS.reset(tok)
+    return log
+
+
+def report_test(**rep):
+    """Record a detailed test report (EViews-style): name, h0, h1, stat, p, dist, df, rows, aux, extra."""
+    log = _TESTS.get()
+    if log is not None:
+        log.append(rep)
+
+
+def test_row(name, statistic, p, extra="", nd=4, dist=None, df=None, h1=None):
+    """One row of a tests table. dist ("chi2", "F", "t", "z") and df may be given so the full report can show
+    critical values; otherwise the distribution is inferred from the reported p-value where possible."""
+    log = _TESTS.get()
+    if log is not None:
+        try:
+            log.append({"name": name, "stat": float(statistic), "p": float(p), "detail": extra, "dist": dist, "df": df, "h1": h1})
+        except (TypeError, ValueError):
+            pass
     return [name, f(statistic, nd), f(p, 4), extra]
 
 

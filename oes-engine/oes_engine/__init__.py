@@ -13,12 +13,16 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from . import bayes, bayes_extra, breaks, causal, causal_extra, lp, markov, ml, panel, pthreshold, pvar, smooth, statespace_var, svar, tar, timeseries, ts_extra
-from . import panel_extra
-from .core import OESError, read_csv, time_order
+from . import bayes, bayes_extra, bayes_more, breaks, causal, causal_extra, lp, markov, micro, ml, panel, pthreshold, pvar, smooth, statespace_var, svar, tar, timeseries, ts_extra
+from . import panel_extra, ml_extra
+from . import finance, nonparam, productivity
+from . import stat_registry
+from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
 from .report import frame, plot, show, summary, tables
+from .interpret import enrich, explain
+from . import _fitstats
 
-__version__ = "1.4.0"
+__version__ = "1.6.6"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -48,6 +52,9 @@ TS = "time-series-guide/examples/"
 PD = "panel-data-guide/examples/"
 CI = "causal-inference-guide/examples/"
 MLD = "ml-guide/examples/"
+_HP_B = ["lnox", "rooms", "dist", "radial", "proptax", "stratio", "lowstat", "lcrime"]
+_HP_X = _HP_B + ["sq_" + b for b in _HP_B] + [a + "_x_" + b for i, a in enumerate(_HP_B) for b in _HP_B[i + 1:]]   # 44 regressors of hprice2_poly.csv
+ME = "microeconometrics-guide/examples/"
 LAG4 = [1, 2, 3, 4]
 
 MODELS = [
@@ -165,6 +172,19 @@ MODELS = [
                  sel("time_effects", "Time effects", [["no", "No"], ["yes", "Yes (two-way FE)"]], "no"), num("bandwidth", "Bandwidth (blank = automatic)", 3)],
          example=dict(file=PD + "garrett.csv", ops=[dict(op="diff", vars=["trade"], unit="country", time="year")],
                       spec=dict(y="gdp_growth", x=["unem", "d_trade"], unit="country", time="year", bandwidth=3))),
+    dict(id="pcse", group="Panel data", name="Panel-corrected standard errors (PCSE, Beck-Katz)", guide="panel-data-guide/pcse.html", fn=panel_extra.pcse,
+         fields=[col("y", "Dependent variable"), cols("x", "Regressors"), UNIT, PTIME,
+                 sel("corr", "Serial correlation", [["none", "None (pooled OLS)"], ["ar1", "Common AR(1) (Prais-Winsten)"], ["psar1", "Panel-specific AR(1) (Prais-Winsten)"]], "none"),
+                 sel("cov", "Cross-sectional structure", [["full", "Contemporaneous correlation and panel heteroskedasticity"], ["hetonly", "Panel heteroskedasticity only"]], "full"),
+                 sel("unit_effects", "Unit effects", [["no", "No"], ["yes", "Yes (unit dummies)"]], "no")],
+         example=dict(file=PD + "gasoline.csv", spec=dict(y="lgaspcar", x=["lincomep", "lrpmg", "lcarpcap"], unit="country", time="year", corr="ar1", cov="full"))),
+    dict(id="fgls", group="Panel data", name="Feasible GLS (Parks-Kmenta)", guide="panel-data-guide/fgls.html", fn=panel_extra.fgls,
+         fields=[col("y", "Dependent variable"), cols("x", "Regressors"), UNIT, PTIME,
+                 sel("panels", "Errors across units", [["iid", "Homoskedastic and independent"], ["het", "Panel heteroskedastic"],
+                                                         ["corr", "Heteroskedastic and contemporaneously correlated (needs T >= N)"]], "het"),
+                 sel("corr", "Serial correlation", [["none", "None"], ["ar1", "Common AR(1) (Prais-Winsten)"], ["psar1", "Panel-specific AR(1) (Prais-Winsten)"]], "none"),
+                 sel("unit_effects", "Unit effects", [["no", "No"], ["yes", "Yes (unit dummies)"]], "no")],
+         example=dict(file=PD + "gasoline.csv", spec=dict(y="lgaspcar", x=["lincomep", "lrpmg", "lcarpcap"], unit="country", time="year", panels="corr", corr="ar1"))),
     dict(id="diff_gmm", group="Panel data", name="Difference GMM (Arellano-Bond)", guide="panel-data-guide/gmm.html", fn=panel.diff_gmm,
          fields=[col("y", "Dependent variable"), cols("x", "Strictly exogenous regressors", required=False), UNIT, PTIME,
                  num("lags_y", "Lags of the dependent variable", 1), num("gmm_first", "First instrument lag", 2),
@@ -260,6 +280,16 @@ MODELS = [
                  num("test_share", "Test share", 0.2), num("n_estimators", "Number of trees", 400), num("learning_rate", "Learning rate", 0.05),
                  num("max_depth", "Maximum depth", 4)],
          example=dict(file=MLD + "injury.csv", spec=dict(y="ldurat", x="__all__"))),
+    dict(id="svr", group="Machine learning", name="Support vector regression (SVR)", guide="ml-guide/svr.html", fn=ml.svr,
+         fields=[col("y", "Outcome to predict"), cols("x", "Predictors"), col("time", "Time column (time-ordered validation)", required=False),
+                 num("test_share", "Test share", 0.2), sel("kernel", "Kernel", [["rbf", "Gaussian (radial basis)"], ["linear", "Linear"]], "rbf"),
+                 num("epsilon", "Epsilon tube (standard deviations of the outcome)", 0.1)],
+         example=dict(file=MLD + "mlb1.csv", spec=dict(y="lsalary", x="__all__"))),
+    dict(id="krls", group="Machine learning", name="Kernel regularized least squares (KRLS)", guide="ml-guide/krls.html", fn=ml.krls,
+         fields=[col("y", "Outcome to predict"), cols("x", "Predictors"), col("time", "Time column (time-ordered validation)", required=False),
+                 num("test_share", "Test share", 0.2), num("sigma", "Kernel bandwidth sigma2 (blank = number of predictors)", ""),
+                 num("lambda", "Regularisation lambda (blank = leave-one-out CV)", "")],
+         example=dict(file=MLD + "wage2.csv", spec=dict(y="lwage", x=["educ", "exper", "tenure", "IQ", "married", "black", "south", "urban"]))),
     dict(id="dml_plr", group="Machine learning", name="Double ML: partially linear model", guide="ml-guide/dml-plr.html", fn=ml.dml_plr,
          fields=[col("y", "Outcome"), col("treat", "Treatment (continuous or binary)"), cols("x", "Controls"),
                  sel("learner", "Learners", [["both", "LASSO and random forest"], ["lasso", "LASSO"], ["rf", "Random forest"]], "both"),
@@ -282,8 +312,36 @@ MODELS = [
          example=dict(file=MLD + "k401_irm.csv", spec=dict(y="net_tfa", treat="e401", x="__all__"))),
 ]
 
+MODELS += [
+    dict(id="classify", group="Machine learning", name="Classification: logit, L1 logit, random forest, boosting (ROC, calibration)", guide="ml-guide/classification.html", fn=ml_extra.classify,
+         fields=[col("y", "Binary outcome (0/1)"), cols("x", "Predictors"), col("time", "Time column (time-ordered validation)", required=False), num("test_share", "Test share", 0.25), num("n_estimators", "Number of trees", 200)],
+         example=dict(file=MLD + "loanapp.csv", spec=dict(y="approve", x=["white", "married", "male", "dep", "sch", "hrat", "obrat", "loanprc", "unem", "cosign", "chist", "pubrec", "mortlat1", "mortlat2", "vr"]))),
+    dict(id="interpret", group="Machine learning", name="Interpreting a machine-learning model (importance, partial dependence, interactions)", guide="ml-guide/interpretation.html", fn=ml_extra.interpret,
+         fields=[col("y", "Outcome to predict"), cols("x", "Predictors"), sel("model", "Model", [["rf", "Random forest"], ["gb", "Gradient boosting"]], "rf"), col("time", "Time column (time-ordered validation)", required=False),
+                 num("test_share", "Test share", 0.25), num("repeats", "Permutation repeats", 20), num("top", "Predictors to profile", 3)],
+         example=dict(file=MLD + "wage2.csv", spec=dict(y="lwage", x=["hours", "IQ", "KWW", "educ", "exper", "tenure", "age", "married", "black", "south", "urban", "sibs", "brthord", "meduc", "feduc"], top=3))),
+    dict(id="stacking", group="Machine learning", name="Stacking: the super learner", guide="ml-guide/stacking.html", fn=ml_extra.stacking,
+         fields=[col("y", "Outcome to predict"), cols("x", "Predictors"), col("time", "Time column (time-ordered validation)", required=False), num("test_share", "Test share", 0.25), num("folds", "Cross-validation folds", 5)],
+         example=dict(file=MLD + "mlb1.csv", spec=dict(y="lsalary", x="__all__"))),
+    dict(id="hetero", group="Machine learning", name="Heterogeneous effects in experiments: BLP, GATES and CLAN", guide="ml-guide/heterogeneity-gates.html", fn=ml_extra.hetero,
+         fields=[col("y", "Outcome"), col("treat", "Treatment (0/1, randomised)"), cols("x", "Covariates"), num("groups", "Groups", 4), num("splits", "Random splits", 20), num("seed", "Random seed", 0)],
+         example=dict(file=CI + "nsw_mediation.csv", spec=dict(y="re78", treat="train", x=["age", "educ", "black", "hisp", "married", "nodegree", "re74", "re75"], groups=4, splits=20))),
+    dict(id="dsel", group="Machine learning", name="Double-selection LASSO (post-double-selection inference)", guide="ml-guide/double-selection.html", fn=ml_extra.dsel,
+         fields=[col("y", "Outcome"), col("treat", "Treatment or target variable"), cols("x", "Potential controls"), num("c", "Penalty constant c", 1.1)],
+         example=dict(file=MLD + "growth.csv", spec=dict(y="growth", treat="gdpsh465", x="__all__"))),
+    dict(id="cluster", group="Machine learning", name="Clustering: k-means, Gaussian mixture and Ward (number of clusters, stability)", guide="ml-guide/clustering.html", fn=ml_extra.cluster,
+         fields=[cols("x", "Variables to cluster on"), sel("method", "Method", [["kmeans", "k-means"], ["gmm", "Gaussian mixture"], ["ward", "Ward hierarchical"]], "kmeans"), num("k", "Number of clusters (auto = chosen by the data)", "auto"), num("kmax", "Largest number of clusters to try", 8), num("boot", "Stability resamples", 50)],
+         example=dict(file=MLD + "growth.csv", spec=dict(x=["gdpsh465", "human65", "lifee065", "fert65", "invsh41", "govwb1", "freeop", "pop65"], method="kmeans", k="auto"))),
+    dict(id="nnet", group="Machine learning", name="Neural network regression (multilayer perceptron, early stopping, ensemble)", guide="ml-guide/neural-network.html", fn=ml_extra.nnet,
+         fields=[col("y", "Outcome to predict"), cols("x", "Predictors"), col("time", "Time column (time-ordered validation)", required=False), num("test_share", "Test share", 0.25), num("seeds", "Networks in the ensemble", 5)],
+         example=dict(file=MLD + "hprice2.csv", spec=dict(y="lprice", x="__all__"))),
+]
+
 # ------------------------------------------------------------------ Bayesian
 OX = "oes/examples/"
+FI = "finance-guide/examples/"
+PR = "productivity-guide/examples/"
+NP = "nonparametric-guide/examples/"
 BV_PRIOR = sel("prior", "Prior", [["minnesota", "Minnesota (Litterman)"], ["nw", "Normal-Wishart"], ["inw", "Independent Normal-Wishart"],
                                   ["nd", "Normal-diffuse"]], "minnesota")
 HYP = [num("lambda1", "Overall tightness lambda1", 0.1), num("lambda2", "Cross-variable tightness lambda2", 0.5),
@@ -398,6 +456,83 @@ MODELS += [
                  sel("switching_variance", "Switching variance", [["yes", "Yes"], ["no", "No"]], "yes"),
                  col("reference", "Reference 0/1 series, e.g. recession dates (optional)", required=False, help="Compared with the estimated regimes")],
          example=dict(file=OX + "gnp_fedfunds.csv", spec=dict(y="gnp_growth", driver=["d_fedfunds"], time="date", reference="nber_recession"))),
+    # ------------------------------------------------------------------ microeconometrics
+    dict(id="logit_probit", group="Microeconometrics", name="Logit and probit (binary outcome)", guide="microeconometrics-guide/logit-probit.html", fn=micro.binary,
+         fields=[col("y", "Binary outcome variable (0/1)"), cols("x", "Explanatory variables"),
+                 sel("link", "Link function", [["logit", "Logit"], ["probit", "Probit"]], "logit"),
+                 sel("cov", "Standard errors", [["oim", "Conventional"], ["robust", "Robust (HC1)"], ["cluster", "Clustered"]], "oim"),
+                 col("cluster", "Cluster variable (clustered errors only)", required=False),
+                 sel("me", "Marginal effects", [["ame", "Average marginal effects"], ["mem", "At the sample means"]], "ame"),
+                 num("cutoff", "Classification cut-off", 0.5)],
+         example=dict(file=ME + "spector.csv", spec=dict(y="GRADE", x=["GPA", "TUCE", "PSI"], link="logit", cov="oim", me="ame", cutoff=0.5)),
+         check=dict(table=0, row=1, col=1)),
+    dict(id="ordered", group="Microeconometrics", name="Ordered logit and probit (ordinal outcome)", guide="microeconometrics-guide/ordered-logit-probit.html", fn=micro.ordered,
+         fields=[col("y", "Ordinal outcome variable (3 to 10 ordered categories)"), cols("x", "Explanatory variables"),
+                 sel("link", "Link function", [["logit", "Logit (proportional odds)"], ["probit", "Probit"]], "logit"),
+                 sel("cov", "Standard errors", [["oim", "Conventional"], ["robust", "Robust (HC1)"]], "oim")],
+         example=dict(file=ME + "housing.csv", spec=dict(y="Sat", x=["InflMedium", "InflHigh", "TypeApartment", "TypeAtrium", "TypeTerrace", "ContHigh"], link="logit", cov="oim")),
+         check=dict(table=0, row=0, col=1)),
+    dict(id="multinomial", group="Microeconometrics", name="Multinomial logit (unordered outcome)", guide="microeconometrics-guide/multinomial-logit.html", fn=micro.multinomial,
+         fields=[col("y", "Outcome variable (category code, 3 to 10 categories)"), cols("x", "Explanatory variables"),
+                 num("base", "Base category (blank = the lowest code)", "")],
+         example=dict(file=ME + "beps.csv", spec=dict(y="vote", x=["age", "econ_national", "econ_household", "europe", "political_knowledge", "female"], base=0)),
+         check=dict(table=0, row=1, col=1)),
+    dict(id="tobit", group="Microeconometrics", name="Tobit (censored outcome)", guide="microeconometrics-guide/tobit.html", fn=micro.tobit,
+         fields=[col("y", "Censored outcome variable"), cols("x", "Explanatory variables"),
+                 num("lower", "Lower limit (blank = none)", 0), num("upper", "Upper limit (blank = none)", "")],
+         example=dict(file=ME + "affairs.csv", spec=dict(y="affairs", x=["age", "yearsmarried", "religiousness", "occupation", "rating"], lower=0)),
+         check=dict(table=0, row=1, col=1)),
+    dict(id="heckman", group="Microeconometrics", name="Heckman sample-selection model", guide="microeconometrics-guide/heckman.html", fn=micro.heckman,
+         fields=[col("y", "Outcome (blank when not selected)"), cols("x", "Outcome-equation variables"), col("sel", "Selection indicator (1 = outcome observed)"),
+                 cols("z", "Selection-equation variables (include an exclusion restriction)")],
+         example=dict(file=ME + "mroz.csv", spec=dict(y="lwage", x=["educ", "exper", "expersq"], sel="inlf", z=["educ", "exper", "expersq", "age", "kidslt6", "kidsge6", "nwifeinc"])),
+         check=dict(table=0, row=1, col=1)),
+    dict(id="count", group="Microeconometrics", name="Poisson and negative-binomial regression (counts)", guide="microeconometrics-guide/count-models.html", fn=micro.count,
+         fields=[col("y", "Count outcome"), cols("x", "Explanatory variables"), sel("family", "Model", [["poisson", "Poisson"], ["negbin", "Negative binomial (NB2)"]], "poisson"),
+                 sel("cov", "Standard errors", [["robust", "Robust (sandwich)"], ["model", "Model-based"]], "robust"), col("exposure", "Exposure variable (optional)", required=False)],
+         example=dict(file=ME + "doctor_visits.csv", spec=dict(y="mdvis", x=["lncoins", "idp", "lpi", "fmde", "physlm", "disea", "hlthg", "hlthf", "hlthp"], family="negbin")),
+         check=dict(table=0, row=1, col=1)),
+    dict(id="zero_count", group="Microeconometrics", name="Zero-inflated and hurdle count models", guide="microeconometrics-guide/zero-inflated-hurdle.html", fn=micro.zero_count,
+         fields=[col("y", "Count outcome"), cols("x", "Count-equation variables"), cols("z", "Zero-equation variables (blank = same as count)", required=False),
+                 sel("model", "Model", [["zip", "Zero-inflated Poisson"], ["zinb", "Zero-inflated negative binomial"], ["hurdle_poisson", "Poisson hurdle"], ["hurdle_nb", "Negative-binomial hurdle"]], "zinb")],
+         example=dict(file=ME + "arrests.csv", spec=dict(y="narr86", x=["pcnv", "ptime86", "qemp86", "black", "hispan"], z=["pcnv", "ptime86", "qemp86", "black", "hispan"], model="zinb")),
+         check=dict(table=0, row=1, col=1)),
+    dict(id="glm", group="Microeconometrics", name="Generalized linear model (fractional, gamma, quasi-likelihood)", guide="microeconometrics-guide/glm-fractional.html", fn=micro.glm,
+         fields=[col("y", "Outcome"), cols("x", "Explanatory variables"),
+                 sel("family", "Family", [["binomial", "Binomial (fractional response 0-1)"], ["gamma", "Gamma (positive, skewed)"], ["inverse_gaussian", "Inverse Gaussian"], ["poisson", "Poisson (quasi)"], ["gaussian", "Gaussian"]], "binomial"),
+                 sel("link", "Link function", [["default", "Default for the family"], ["logit", "Logit"], ["probit", "Probit"], ["cloglog", "Complementary log-log"], ["log", "Log"], ["identity", "Identity"], ["inverse", "Inverse"], ["inverse_squared", "Inverse squared"]], "default"),
+                 sel("cov", "Standard errors", [["robust", "Robust (sandwich)"], ["model", "Model-based"]], "robust")],
+         example=dict(file=ME + "pension_participation.csv", spec=dict(y="prate", x=["mrate", "ltotemp", "age", "sole"], family="binomial", link="logit")),
+         check=dict(table=0, row=1, col=1)),
+    dict(id="systems", group="Microeconometrics", name="Systems of equations: SUR and three-stage least squares", guide="microeconometrics-guide/systems-sur-3sls.html", fn=micro.systems,
+         fields=[sel("estimator", "Estimator", [["sur", "SUR (seemingly unrelated regressions)"], ["3sls", "Three-stage least squares"], ["ols", "Equation-by-equation OLS"]], "sur"),
+                 col("y1", "Equation 1: outcome"), cols("x1", "Equation 1: explanatory variables"), col("y2", "Equation 2: outcome"), cols("x2", "Equation 2: explanatory variables"),
+                 col("y3", "Equation 3: outcome (optional)", required=False), cols("x3", "Equation 3: explanatory variables", required=False),
+                 col("y4", "Equation 4: outcome (optional)", required=False), cols("x4", "Equation 4: explanatory variables", required=False),
+                 cols("endog", "Endogenous regressors (3SLS only)", required=False), cols("inst", "Additional instruments (3SLS only)", required=False),
+                 sel("iterate", "Iterate to convergence", [["no", "No (one step)"], ["yes", "Yes (maximum likelihood)"]], "no")],
+         example=dict(file=ME + "sleep_work.csv", spec=dict(estimator="sur", y1="sleep", x1=["educ", "age", "male", "yngkid", "gdhlth"], y2="totwrk", x2=["educ", "age", "male", "union", "south"])),
+         check=dict(table=0, row=1, col=1)),
+    dict(id="paneldiscrete", group="Microeconometrics", name="Panel logit and probit (pooled, random effects, fixed effects)", guide="microeconometrics-guide/panel-logit-probit.html", fn=micro.paneldiscrete,
+         fields=[col("y", "Binary outcome (0/1)"), cols("x", "Explanatory variables"), col("id", "Unit identifier"),
+                 sel("estimator", "Estimator", [["re", "Random effects"], ["cre", "Correlated random effects (Mundlak)"], ["fe", "Fixed effects (conditional logit)"], ["pooled", "Pooled (clustered errors)"]], "cre"),
+                 sel("link", "Link", [["logit", "Logit"], ["probit", "Probit"]], "logit")],
+         example=dict(file=ME + "wagepan_union.csv", spec=dict(y="union", x=["married", "educ", "black", "hisp", "exper", "expersq"], id="nr", estimator="cre", link="logit")),
+         check=dict(table=0, row=1, col=1)),
+    dict(id="ivprobit", group="Microeconometrics", name="IV probit and control function (endogenous regressors in a binary model)", guide="microeconometrics-guide/iv-probit.html", fn=micro.ivprobit,
+         fields=[col("y", "Binary outcome (0/1)"), cols("x", "Exogenous explanatory variables"), cols("endog", "Endogenous regressor(s)"), cols("inst", "Excluded instruments"),
+                 sel("estimator", "Estimator", [["cf", "Control function (two-step, corrected s.e.)"], ["mle", "Maximum likelihood (one endogenous regressor)"]], "cf")],
+         example=dict(file=ME + "mroz_iv.csv", spec=dict(y="inlf", x=["exper", "expersq", "age", "kidslt6", "kidsge6", "nwifeinc"], endog=["educ"], inst=["motheduc", "fatheduc"], estimator="cf")),
+         check=dict(table=1, row=1, col=1)),
+    dict(id="choice", group="Microeconometrics", name="Conditional and mixed logit (discrete choice among alternatives)", guide="microeconometrics-guide/conditional-mixed-logit.html", fn=micro.choice,
+         fields=[col("y", "Chosen-alternative indicator (0/1)"), col("id", "Choice-situation identifier"), col("alt", "Alternative identifier"),
+                 cols("xalt", "Alternative-specific variables (cost, time)", required=False), cols("xcase", "Case-specific variables (income, age)", required=False),
+                 sel("model", "Model", [["clogit", "Conditional logit"], ["mixed", "Mixed logit (random coefficients)"]], "clogit"),
+                 cols("random", "Variables with random coefficients (mixed logit)", required=False), num("draws", "Draws per person (mixed logit)", 100),
+                 sel("asc", "Alternative-specific constants", [["yes", "Yes"], ["no", "No"]], "yes"), col("base", "Base alternative (blank = first)", required=False),
+                 col("numeraire", "Variable to divide by (willingness to pay)", required=False)],
+         example=dict(file=ME + "travel_mode.csv", spec=dict(y="choice", id="id", alt="alt", xalt=["ttme", "invc", "invt", "gc"], xcase=[], model="clogit", asc="yes", base="car", numeraire="invc")),
+         check=dict(table=0, row=0, col=1)),
 ]
 
 CE = "oes/examples/"
@@ -416,6 +551,24 @@ MODELS += [
          fields=[col("y", "Outcome"), col("x", "Endogenous variable"), cols("shares", "Initial industry shares (one column per industry)"), num("shocks", "Industry shocks (comma-separated, in the order of the share columns)", ""),
                  cols("controls", "Controls", required=False)],
          example=dict(file=CE + "shiftshare.csv", spec=dict(y="dy", x="dx", shares=["share_%d" % i for i in range(1, 61)], shocks="0.0488,-0.0333,-0.1236,0.0050,-0.0012,0.0200,0.1599,-0.0827,0.1836,-0.0420,-0.0827,0.1521,0.1407,0.0583,0.0484,-0.0651,0.1687,-0.0155,0.0787,-0.0534,-0.0304,-0.0182,0.1980,0.0610,0.0978,-0.0517,-0.0176,0.0100,-0.0759,0.0436,0.0152,0.0930,0.0000,-0.0198,0.1069,-0.0313,0.0109,0.0365,-0.0230,-0.0143,0.1044,-0.1253,0.0507,-0.1275,0.1389,-0.2460,-0.0570,-0.1034,0.0927,0.0241,-0.0149,0.0479,0.3004,-0.0136,-0.0935,0.0754,-0.0107,0.0125,-0.1818,0.0238"))),
+    dict(id="weakiv", group="Causal inference", name="Weak-instrument-robust IV inference (AR, LM, CLR, LIML)", guide="causal-inference-guide/weak-iv.html", fn=causal_extra.weakiv,
+         fields=[col("outcome", "Outcome"), col("treat", "Endogenous regressor"), cols("instruments", "Instruments"), cols("controls", "Controls", required=False), num("level", "Confidence level", 0.95), num("sims", "Simulation draws for the CLR test", 1000), num("seed", "Random seed", 0)],
+         example=dict(file=CI + "card_full.csv", spec=dict(outcome="lwage", treat="educ", instruments=["nearc4", "nearc2"], controls=["exper", "expersq", "black", "smsa", "south"]))),
+    dict(id="experiment", group="Causal inference", name="Randomised experiments: balance, adjustment, randomisation inference, power", guide="causal-inference-guide/experiments.html", fn=causal_extra.experiment,
+         fields=[col("outcome", "Outcome"), col("treat", "Treatment (0/1)"), cols("covariates", "Pre-treatment covariates", required=False), num("draws", "Randomisation draws", 2000), num("seed", "Random seed", 0)],
+         example=dict(file=CI + "nsw_experiment.csv", spec=dict(outcome="re78", treat="train", covariates=["age", "educ", "black", "hisp", "married", "nodegree", "re74", "re75"], draws=2000))),
+    dict(id="mediation", group="Causal inference", name="Causal mediation analysis (ACME, ADE, sensitivity)", guide="causal-inference-guide/mediation.html", fn=causal_extra.mediation,
+         fields=[col("outcome", "Outcome"), col("treat", "Treatment (0/1)"), col("mediator", "Mediator"), cols("covariates", "Pre-treatment covariates", required=False), sel("interaction", "Treatment-by-mediator interaction", [["no", "No"], ["yes", "Yes"]], "no"),
+                 num("boot", "Bootstrap replications", 500), num("seed", "Random seed", 0)],
+         example=dict(file=CI + "nsw_mediation.csv", spec=dict(outcome="re78", treat="train", mediator="employed78", covariates=["age", "educ", "black", "hisp", "married", "nodegree", "re74", "re75"], boot=300))),
+    dict(id="leebounds", group="Causal inference", name="Lee bounds for sample selection and attrition", guide="causal-inference-guide/lee-bounds.html", fn=causal_extra.leebounds,
+         fields=[col("outcome", "Outcome (missing where not selected)"), col("treat", "Treatment (0/1)"), col("selected", "Selection indicator (1 = outcome observed)"), num("ymin", "Lowest possible outcome (Manski bound, optional)", ""), num("ymax", "Highest possible outcome (Manski bound, optional)", ""),
+                 num("boot", "Bootstrap replications", 500), num("seed", "Random seed", 0)],
+         example=dict(file=CI + "nsw_attrition.csv", spec=dict(outcome="earn_if_employed", treat="train", selected="employed78", boot=300))),
+    dict(id="qte", group="Causal inference", name="Distributional effects: quantile treatment effects and KS tests", guide="causal-inference-guide/quantile-effects.html", fn=causal_extra.qte,
+         fields=[col("outcome", "Outcome"), col("treat", "Treatment (0/1)"), cols("covariates", "Covariates (conditional quantile regression)", required=False), num("taus", "Quantiles (comma-separated)", "0.1,0.25,0.5,0.75,0.9"),
+                 num("boot", "Bootstrap replications", 500), num("seed", "Random seed", 0)],
+         example=dict(file=CI + "nsw_mediation.csv", spec=dict(outcome="re78", treat="train", covariates=["age", "educ", "black", "hisp", "married", "nodegree", "re74", "re75"], boot=300))),
 ]
 
 MODELS += [
@@ -438,6 +591,68 @@ MODELS += [
     dict(id="wavelet", group="Time series", name="Wavelet coherence", guide="time-series-guide/wavelet.html", fn=ts_extra.wavelet,
          fields=[col("x", "First series"), col("y", "Second series"), TIME, num("pmin", "Shortest period", 16), num("pmax", "Longest period", ""), num("sims", "Simulation replications", 100), num("seed", "Random seed", 0)],
          example=dict(file=OX + "wavelet_us.csv", spec=dict(x="infl", y="m2", time="date", pmin=16, pmax=256, sims=60))),
+    dict(id="unitroot", group="Time series", name="Unit-root and stationarity tests (ADF, DF-GLS, PP, KPSS, Zivot-Andrews)", guide="time-series-guide/unit-root.html", fn=ts_extra.unitroot,
+         fields=[col("y", "Series"), TIME, num("maxlag", "Maximum lag", 8), sel("ic", "Lag selection", [["bic", "BIC"], ["aic", "AIC"]], "bic"),
+                 num("sims", "Simulation replications (DF-GLS critical values)", 200), num("seed", "Random seed", 0)],
+         example=dict(file=OX + "us_macro.csv", spec=dict(y="tbilrate", time="date", maxlag=8, ic="bic", sims=100))),
+    dict(id="unobserved", group="Time series", name="Unobserved components: trend-cycle decomposition (with HP and Hamilton filters)", guide="time-series-guide/trend-cycle.html", fn=ts_extra.unobserved,
+         fields=[col("y", "Series (a level, e.g. log GDP)"), TIME, sel("log", "Take 100 x log first", [["no", "No"], ["yes", "Yes"]], "no"),
+                 sel("trend", "Trend", [["smooth trend", "Smooth trend (integrated random walk)"], ["local linear trend", "Local linear trend"], ["random walk with drift", "Random walk with drift"]], "smooth trend"),
+                 sel("cycle", "Add a stochastic cycle", [["yes", "Yes"], ["no", "No"]], "yes"), num("ppy", "Periods per year (4 = quarterly, 12 = monthly)", 4),
+                 num("pmin", "Shortest cycle (periods)", 6), num("pmax", "Longest cycle (periods)", 40)],
+         example=dict(file=OX + "us_gdp_level.csv", spec=dict(y="gdp_level", time="date", log="no", trend="smooth trend", cycle="yes", ppy=4, pmin=6, pmax=40))),
+    dict(id="forecast_eval", group="Time series", name="Forecast comparison (rolling forecasts, Diebold-Mariano tests)", guide="time-series-guide/forecast-comparison.html", fn=ts_extra.forecast_eval,
+         fields=[col("y", "Series to forecast"), TIME, num("h", "Forecast horizon", 1), num("window", "Initial estimation window", ""), num("maxp", "Maximum AR lags", 4),
+                 sel("loss", "Loss function", [["squared", "Squared error"], ["absolute", "Absolute error"]], "squared"),
+                 sel("benchmark", "Benchmark", [["random walk", "Random walk"], ["historical mean", "Historical mean"], ["AR (BIC)", "AR (BIC)"], ["exponential smoothing", "Damped exponential smoothing"]], "random walk")],
+         example=dict(file=OX + "us_macro.csv", spec=dict(y="inflation", time="date", h=1, window=100, maxp=4, loss="squared", benchmark="random walk"))),
+    dict(id="connectedness", group="Time series", name="Connectedness and spillovers (Diebold-Yilmaz)", guide="time-series-guide/spillovers.html", fn=ts_extra.connectedness,
+         fields=[cols("x", "Variables (two or more)"), TIME, num("horizon", "Forecast horizon", 10), num("maxlag", "Maximum VAR lag (BIC)", 6), num("window", "Rolling window", 120)],
+         example=dict(file="time-series-guide/examples/returns.csv", spec=dict(x=["sp500_return", "ip_growth", "d_fedfunds", "d_credit_spread"], time="date", horizon=10, maxlag=6, window=120))),
+    dict(id="granger_ty", group="Time series", name="Granger causality in levels (Toda-Yamamoto)", guide="time-series-guide/granger-causality.html", fn=ts_extra.granger_ty,
+         fields=[cols("x", "Variables (two or more, in levels)"), TIME, num("dmax", "Extra lags dmax (highest order of integration)", 1), sel("ic", "Lag criterion", [["aic", "AIC"], ["bic", "BIC"], ["hqic", "HQIC"]], "aic"),
+                 num("lags", "Lags p (blank = criterion)", ""), num("maxlag", "Maximum lag", 8)],
+         example=dict(file="time-series-guide/examples/money.csv", spec=dict(x=["log_price", "log_m2", "log_gdp"], time="date", dmax=1, ic="aic", maxlag=8))),
+    dict(id="seasonal", group="Time series", name="Seasonal decomposition and adjustment (STL)", guide="time-series-guide/seasonality.html", fn=ts_extra.seasonal,
+         fields=[col("y", "Series"), TIME, num("period", "Seasonal period (4 quarterly, 12 monthly)", 4), sel("mode", "Decomposition", [["multiplicative", "Multiplicative (log)"], ["additive", "Additive"]], "multiplicative"),
+                 sel("robust", "Robust to outliers", [["yes", "Yes"], ["no", "No"]], "yes"), num("swindow", "Seasonal window (odd; larger = more stable pattern)", 7)],
+         example=dict(file=OX + "uk_gas.csv", spec=dict(y="gas", time="date", period=4, mode="multiplicative", robust="yes", swindow=7))),
+    dict(id="longmemory", group="Time series", name="Long memory (GPH and local Whittle fractional integration)", guide="time-series-guide/long-memory.html", fn=ts_extra.longmemory,
+         fields=[col("y", "Series"), TIME, sel("transform", "Transform", [["level", "Level"], ["absolute", "Absolute deviation"], ["squared", "Squared deviation"], ["log absolute", "Log absolute deviation"]], "level"),
+                 num("power", "Bandwidth power (m = n^power)", 0.65)],
+         example=dict(file=OX + "us_macro.csv", spec=dict(y="inflation", time="date", transform="level", power=0.65))),
+    dict(id="factors", group="Time series", name="Factor model (principal components, Bai-Ng number of factors)", guide="time-series-guide/factor-models.html", fn=ts_extra.factors,
+         fields=[cols("x", "Variables (five or more, stationary)"), TIME, num("kmax", "Maximum factors", 8), num("r", "Number of factors to extract (blank = IC_p2)", "")],
+         example=dict(file=OX + "inflation_countries.csv", spec=dict(x=['USA', 'CAN', 'MEX', 'CHL', 'COL', 'GBR', 'FRA', 'DEU', 'ITA', 'ESP', 'NLD', 'BEL', 'AUT', 'SWE', 'NOR', 'DNK', 'FIN', 'CHE', 'IRL', 'PRT', 'GRC', 'HUN', 'JPN', 'KOR', 'AUS', 'NZL', 'IND', 'IDN', 'THA', 'MYS', 'PHL', 'ZAF', 'ISR', 'EGY'], time="date", kmax=6))),
+    dict(id="spectral", group="Time series", name="Spectral analysis (cycles, coherence)", guide="time-series-guide/spectral-analysis.html", fn=ts_extra.spectral,
+         fields=[col("y", "Series"), col("x", "Second series for coherence", required=False), TIME, num("ppy", "Periods per year (4 quarterly, 12 monthly)", 4),
+                 sel("detrend", "Detrend", [["linear", "Linear trend"], ["mean", "Mean only"], ["none", "None"]], "linear"), num("segment", "Welch segment length", "")],
+         example=dict(file=OX + "us_macro.csv", spec=dict(y="gdp_growth", x="unemp", time="date", ppy=4, detrend="linear"))),
+    dict(id="tvp_regression", group="Time series", name="Time-varying-parameter regression (Kalman filter)", guide="time-series-guide/time-varying-parameters.html", fn=ts_extra.tvp_regression,
+         fields=[col("y", "Dependent variable"), cols("x", "Regressors"), TIME],
+         example=dict(file=OX + "phillips.csv", spec=dict(y="inflation", x=["inflation_lag", "unemp"], time="date"))),
+]
+
+MODELS += [
+    dict(id="hausman_taylor", group="Panel data", name="Hausman-Taylor estimator (endogenous and time-invariant regressors)", guide="panel-data-guide/hausman-taylor.html", fn=panel_extra.hausman_taylor,
+         fields=[col("y", "Dependent variable"), cols("x1", "Time-varying, exogenous", required=False), cols("x2", "Time-varying, endogenous", required=False), cols("z1", "Time-invariant, exogenous", required=False),
+                 cols("z2", "Time-invariant, endogenous", required=False), UNIT, PTIME],
+         example=dict(file=PD + "psid_wages.csv", spec=dict(y="lwage", x1=["occ", "south", "smsa", "ind"], x2=["exp", "exp2", "wks", "ms", "union"], z1=["fem", "blk"], z2=["ed"], unit="id", time="year"))),
+    dict(id="punitroot", group="Panel data", name="Panel unit-root tests (Levin-Lin-Chu type, IPS, Fisher, Hadri)", guide="panel-data-guide/panel-unit-root.html", fn=panel_extra.punitroot,
+         fields=[col("y", "Variable to test"), UNIT, PTIME, sel("trend", "Deterministic terms", [["c", "Constant"], ["ct", "Constant and trend"]], "c"), sel("ic", "Lag criterion", [["aic", "AIC"], ["bic", "BIC"]], "aic"),
+                 num("maxlag", "Maximum lags", 2), sel("demean", "Remove cross-sectional means", [["no", "No"], ["yes", "Yes"]], "no"), num("sims", "Simulation replications", 200), num("seed", "Random seed", 0)],
+         example=dict(file=PD + "inflation_panel.csv", spec=dict(y="inflation", unit="country", time="year", sims=100))),
+    dict(id="dh_causality", group="Panel data", name="Panel Granger causality (Dumitrescu-Hurlin)", guide="panel-data-guide/panel-granger.html", fn=panel_extra.dh_causality,
+         fields=[col("y", "Variable that may be caused"), col("x", "Variable that may cause it"), UNIT, PTIME, num("lags", "Lags", 1), sel("diff_y", "First-difference the caused variable", [["no", "No"], ["yes", "Yes"]], "no"),
+                 sel("diff_x", "First-difference the causing variable", [["no", "No"], ["yes", "Yes"]], "no")],
+         example=dict(file=PD + "garrett.csv", spec=dict(y="gdp_growth", x="unem", unit="country", time="year", lags=1, diff_x="yes"))),
+    dict(id="cre", group="Panel data", name="Correlated random effects (Mundlak) and robust Hausman test", guide="panel-data-guide/mundlak-cre.html", fn=panel_extra.cre,
+         fields=[col("y", "Dependent variable"), cols("x", "Time-varying regressors"), cols("z", "Time-invariant regressors", required=False), UNIT, PTIME, sel("time_effects", "Period dummies", [["yes", "Yes"], ["no", "No"]], "yes")],
+         example=dict(file=PD + "wagepan_full.csv", spec=dict(y="lwage", x=["union", "married", "expersq"], z=["educ", "black", "hisp"], unit="nr", time="year"))),
+    dict(id="ife", group="Panel data", name="Interactive fixed effects (Bai 2009): common factors with unit-specific loadings", guide="panel-data-guide/interactive-fixed-effects.html", fn=panel_extra.ife,
+         fields=[col("y", "Dependent variable"), cols("x", "Regressors"), UNIT, PTIME, num("factors", "Number of factors", 2), sel("effects", "Additive effects removed first", [["twoway", "Unit and period"], ["unit", "Unit only"], ["none", "None"]], "twoway"),
+                 num("rmax", "Largest number of factors compared", 5)],
+         example=dict(file=PD + "cigar.csv", spec=dict(y="log_sales", x=["log_price", "log_income"], unit="state", time="year", factors=2))),
 ]
 
 MODELS += [
@@ -460,9 +675,153 @@ MODELS += [
                  col("lat", "Latitude (alternative to the neighbour list)", required=False), col("lon", "Longitude (alternative to the neighbour list)", required=False),
                  num("knn", "Nearest neighbours (coordinates only)", 5), num("sims", "Simulation draws for the effects", 500), num("seed", "Random seed", 0)],
          example=dict(file=OX + "produc_nb.csv", spec=dict(y="log_gsp", x=["log_pcap", "log_pc", "log_emp", "unemp"], unit="state", time="year", neighbours="neighbours"))),
+    dict(id="bma", group="Bayesian", name="Bayesian model averaging (g-prior, PIPs, MC3)", guide="bayesian-guide/bma.html", fn=bayes_more.bma,
+         fields=[col("y", "Dependent variable"), cols("x", "Candidate regressors"),
+                 sel("g", "g-prior", [["bric", "BRIC: g = max(n, k^2)"], ["uip", "Unit information: g = n"], ["ric", "Risk inflation: g = k^2"]], "bric"),
+                 sel("model_prior", "Model prior", [["random", "Random inclusion probability (beta-binomial)"], ["uniform", "Uniform over models"], ["binomial", "Binomial, fixed expected size"]], "random"),
+                 num("expected_size", "Expected model size (binomial prior; blank = k/2)", ""), num("top", "Best models to list", 10),
+                 sel("method", "Method", [["auto", "Exact for 14 or fewer regressors, else MC3"], ["exact", "Exact enumeration (up to 18)"], ["mc3", "MC3 sampler"]], "auto"),
+                 num("draws", "MC3 iterations (more than 14 regressors)", 20000), num("burn", "MC3 burn-in", 5000), num("seed", "Random seed", 0)],
+         example=dict(file="bayesian-guide/examples/wage2.csv", spec=dict(y="lwage", x=["IQ", "KWW", "educ", "exper", "tenure", "age", "married", "black", "south", "urban", "sibs", "brthord", "meduc", "feduc"]))),
+    dict(id="bayes_binary", group="Bayesian", name="Bayesian logit and probit (MCMC, marginal effects)", guide="bayesian-guide/bayes-logit.html", fn=bayes_more.bayes_binary,
+         fields=[col("y", "Binary outcome (0/1)"), cols("x", "Explanatory variables"),
+                 sel("link", "Link", [["logit", "Logit (Metropolis-Hastings)"], ["probit", "Probit (Albert-Chib Gibbs sampler)"]], "logit"),
+                 num("prior_sd", "Prior s.d. of each slope, per one-s.d. change in x", 2.5),
+                 num("draws", "Draws per chain", 2000), num("burn", "Burn-in", 1000), num("chains", "Chains", 2), num("seed", "Random seed", 0)],
+         example=dict(file="microeconometrics-guide/examples/mroz.csv", spec=dict(y="inlf", x=["nwifeinc", "educ", "exper", "age", "kidslt6", "kidsge6"]))),
+    dict(id="bayes_shrink", group="Bayesian", name="Bayesian shrinkage regression (horseshoe, lasso, ridge priors)", guide="bayesian-guide/bayes-shrinkage.html", fn=bayes_more.bayes_shrink,
+         fields=[col("y", "Dependent variable"), cols("x", "Regressors (many)"),
+                 sel("prior", "Prior", [["horseshoe", "Horseshoe"], ["lasso", "Bayesian lasso"], ["ridge", "Ridge (normal, half-Cauchy scale)"]], "horseshoe"),
+                 num("tau", "Global scale tau (horseshoe, ridge; blank = estimated)", ""), num("lasso_lambda", "Lasso penalty (blank = estimated)", ""),
+                 num("threshold", "Negligible effect: share of the s.d. of y per s.d. of x", 0.05),
+                 num("draws", "Draws per chain", 2000), num("burn", "Burn-in", 1000), num("chains", "Chains", 2), num("seed", "Random seed", 0)],
+         example=dict(file="bayesian-guide/examples/hprice2_poly.csv", spec=dict(y="lprice", x=_HP_X, draws=1000, burn=500))),
+    dict(id="changepoint", group="Bayesian", name="Bayesian change points (exact posterior, regressions allowed)", guide="bayesian-guide/change-points.html", fn=bayes_more.changepoint,
+         fields=[col("y", "Series"), cols("x", "Regressors that may change (optional)", required=False), TIME,
+                 num("expected_breaks", "Expected number of breaks (prior)", 1), num("min_segment", "Minimum regime length (blank = default)", ""),
+                 num("max_breaks", "Largest number of breaks considered (blank = automatic)", ""), num("prior_scale", "Prior scale c (blank = n)", "")],
+         example=dict(file="bayesian-guide/examples/nile.csv", spec=dict(y="flow", time="year"))),
+    dict(id="bayes_qr", group="Bayesian", name="Bayesian quantile regression (asymmetric Laplace)", guide="bayesian-guide/quantile-regression.html", fn=bayes_more.bayes_qr,
+         fields=[col("y", "Dependent variable"), cols("x", "Regressors"),
+                 sel("quantiles", "Quantiles", [["0.1, 0.25, 0.5, 0.75, 0.9", "10, 25, 50, 75, 90%"], ["0.1, 0.5, 0.9", "10, 50, 90%"], ["0.05, 0.5, 0.95", "5, 50, 95%"],
+                                                ["0.25, 0.5, 0.75", "25, 50, 75%"], ["0.5", "Median only"]], "0.1, 0.25, 0.5, 0.75, 0.9"),
+                 sel("adjust", "Interval adjustment", [["yes", "Sandwich rescaling (recommended)"], ["no", "Raw asymmetric-Laplace posterior"]], "yes"),
+                 num("prior_sd", "Prior s.d. of the standardised coefficients", 10),
+                 num("draws", "Draws per chain", 2000), num("burn", "Burn-in", 1000), num("chains", "Chains", 2), num("seed", "Random seed", 0)],
+         example=dict(file="bayesian-guide/examples/engel.csv", spec=dict(y="foodexp", x=["income"], draws=1000, burn=500))),
+    dict(id="bsts", group="Bayesian", name="Bayesian structural time series (local level / trend, seasonal, forecasts)", guide="bayesian-guide/structural-time-series.html", fn=bayes_more.bsts,
+         fields=[col("y", "Series (blank cells are filled in)"), cols("x", "Regressors (optional, no forecast with them)", required=False), TIME,
+                 sel("trend", "Trend", [["level", "Local level (random walk)"], ["trend", "Local linear trend (random-walk slope)"]], "level"),
+                 num("seasonal", "Seasonal period (0 = none; 12 monthly, 4 quarterly)", 0), num("horizon", "Forecast horizon (periods)", 0),
+                 num("prior_scale", "Prior guess for each component's s.d., share of the s.d. of y", 0.01),
+                 num("draws", "Draws per chain", 1500), num("burn", "Burn-in", 500), num("chains", "Chains", 2), num("seed", "Random seed", 0)],
+         example=dict(file="bayesian-guide/examples/airline.csv", spec=dict(y="lpass", time="month", trend="trend", seasonal=12, horizon=12, draws=800, burn=300))),
+    dict(id="bayes_count", group="Bayesian", name="Bayesian count regression (Poisson, negative binomial)", guide="bayesian-guide/count-regression.html", fn=bayes_more.bayes_count,
+         fields=[col("y", "Count outcome"), cols("x", "Explanatory variables"), col("exposure", "Exposure (optional, e.g. person-years)", required=False),
+                 sel("family", "Family", [["nbinom", "Negative binomial (overdispersed)"], ["poisson", "Poisson"]], "nbinom"),
+                 num("prior_sd", "Prior s.d. of the coefficients per s.d. of x", 5),
+                 num("draws", "Draws per chain", 2000), num("burn", "Burn-in", 500), num("chains", "Chains", 2), num("seed", "Random seed", 0)],
+         example=dict(file="bayesian-guide/examples/doctor_visits.csv", spec=dict(y="mdvis", x=["lncoins", "idp", "lpi", "fmde", "physlm", "disea", "hlthg", "hlthf", "hlthp"], draws=800, burn=300))),
+    dict(id="bayes_ms", group="Markov switching", name="Bayesian Markov-switching regression (Gibbs sampler)", guide="markov-guide/bayesian-ms.html", fn=bayes_more.bayes_ms,
+         fields=[col("y", "Dependent variable"), cols("x", "Regressors (optional)", required=False), TIME, num("ar", "Autoregressive lags", 0), num("regimes", "Number of regimes", 2),
+                 sel("switching_variance", "Switching variance", [["yes", "Yes"], ["no", "No"]], "no"),
+                 sel("switching_slopes", "Switching slopes", [["no", "No: only the intercept switches"], ["yes", "Yes"]], "no"),
+                 sel("order", "Order the regimes by", [["mean", "Intercept (low to high)"], ["variance", "Variance (low to high)"]], "mean"),
+                 col("reference", "Reference 0/1 series, e.g. recession dates (optional)", required=False, help="Compared with regime 1"),
+                 num("prior_sd", "Prior s.d. of the standardised coefficients", 5), num("prior_stay", "Extra prior weight on staying in a regime", 0),
+                 num("draws", "Draws per chain", 3000), num("burn", "Burn-in", 1000), num("chains", "Chains", 2), num("seed", "Random seed", 0)],
+         example=dict(file=OX + "hamilton_gnp.csv", spec=dict(y="gnp_growth", time="date", reference="nber_recession", draws=1500, burn=500))),
+    dict(id="bayes_mc", group="Markov switching", name="Markov chain transition model (Bayesian, stationary distribution, mobility)", guide="markov-guide/markov-chain.html", fn=bayes_more.bayes_mc,
+         fields=[col("state", "State variable (categories, or a continuous variable to be cut into states)"), col("id", "Unit (optional)", required=False), TIME,
+                 num("bins", "States for a continuous variable", 4), num("prior", "Dirichlet prior weight per cell", 1), num("draws", "Posterior draws", 4000), num("seed", "Random seed", 0)],
+         example=dict(file=ME + "wagepan_union.csv", spec=dict(state="union", id="nr", time="year"))),
+    dict(id="capm", group="Finance", name="Factor-pricing regressions (CAPM, multi-factor) and the GRS test", guide="finance-guide/capm.html", fn=finance.capm,
+         fields=[cols("assets", "Asset or portfolio returns"), cols("factors", "Factor(s), e.g. the market excess return"), col("rf", "Risk-free rate to subtract from the assets (optional)", required=False), TIME,
+                 num("lags", "Newey-West lags", 4)],
+         example=dict(file=FI + "capm.csv", spec=dict(assets=["rfood", "rdur", "rcon"], factors=["rmrf"], time="month"))),
+    dict(id="var_es", group="Finance", name="Value at risk and expected shortfall with backtests", guide="finance-guide/var-es.html", fn=finance.var_es,
+         fields=[col("y", "Return series"), TIME, num("alpha", "Tail probability", 0.01), num("window", "Estimation window (days)", 500), num("lambda", "EWMA decay", 0.94)],
+         example=dict(file=FI + "crspday.csv", spec=dict(y="crsp", time="date", alpha=0.01, window=500))),
+    dict(id="dcc", group="Finance", name="Dynamic conditional correlation (DCC-GARCH)", guide="finance-guide/dcc.html", fn=finance.dcc,
+         fields=[cols("y", "Return series (2 to 5)"), TIME],
+         example=dict(file=FI + "crspday.csv", spec=dict(y=["ibm", "ge", "mobil"], time="date"))),
+    dict(id="portfolio", group="Finance", name="Portfolio optimisation: minimum variance, maximum Sharpe, risk parity", guide="finance-guide/portfolio.html", fn=finance.portfolio,
+         fields=[cols("assets", "Asset returns (at least 3)"), TIME,
+                 sel("objective", "Strategy whose weights get a bootstrap interval", [["maxsharpe", "Maximum Sharpe ratio"], ["minvar", "Minimum variance"], ["riskparity", "Risk parity"], ["equal", "Equal weights"]], "maxsharpe"),
+                 sel("long_only", "Positions", [["yes", "Long only"], ["no", "Short positions allowed"]], "yes"), sel("shrink", "Covariance matrix", [["ledoit", "Ledoit-Wolf shrinkage"], ["none", "Sample covariance"]], "ledoit"),
+                 num("periods", "Periods per year", 252), num("window", "Window for the out-of-sample test", 250), num("rebalance", "Rebalance every (periods)", 21), num("rf", "Risk-free rate per period", 0), num("boot", "Bootstrap replications", 300), num("seed", "Random seed", 0)],
+         example=dict(file=FI + "eustock.csv", spec=dict(assets=["r_dax", "r_smi", "r_cac", "r_ftse"], time="t", boot=100))),
+    dict(id="vol_eval", group="Finance", name="Volatility forecast evaluation (QLIKE, Mincer-Zarnowitz, Diebold-Mariano)", guide="finance-guide/volatility-forecasts.html", fn=finance.vol_eval,
+         fields=[col("y", "Return series"), TIME, num("window", "Estimation window", 500), num("lambda", "EWMA decay", 0.94),
+                 sel("benchmark", "Benchmark for the Diebold-Mariano tests", [["EWMA", "EWMA"], ["GARCH(1,1)", "GARCH(1,1)"]], "EWMA")],
+         example=dict(file=FI + "crspday.csv", spec=dict(y="crsp", time="date", window=500))),
+    dict(id="bubble", group="Finance", name="Explosive bubble tests (SADF, GSADF) and date-stamping", guide="finance-guide/bubbles.html", fn=finance.bubble,
+         fields=[col("y", "Price or price ratio"), TIME, sel("log", "Transform", [["no", "Use the series as it is"], ["yes", "Take logs"]], "no"), num("min_window", "Minimum window (blank = Phillips-Shi-Yu rule)", ""), num("reps", "Monte Carlo replications", 200), num("seed", "Random seed", 0)],
+         example=dict(file=FI + "shiller.csv", spec=dict(y="pd_ratio", time="date", reps=60))),
+    dict(id="nelson_siegel", group="Finance", name="Nelson-Siegel yield curve: level, slope and curvature factors", guide="finance-guide/yield-curve.html", fn=finance.nelson_siegel,
+         fields=[cols("yields", "Yield columns (one per maturity)"), num("maturities", "Maturities in months, in the same order (comma-separated)", "1,3,6,12,36,60,120"), TIME,
+                 num("lambda", "lambda per month (blank = estimate)", ""), num("horizon", "Forecast horizon (months)", 12)],
+         example=dict(file=FI + "irates.csv", spec=dict(yields=["r1", "r3", "r6", "r12", "r36", "r60", "r120"], maturities="1,3,6,12,36,60,120", time="month"))),
+    dict(id="sfa", group="Productivity and spatial", name="Stochastic frontier analysis: technical efficiency", guide="productivity-guide/stochastic-frontier.html", fn=productivity.sfa,
+         fields=[col("y", "Output"), cols("x", "Inputs"), cols("z", "Variables that shift inefficiency (optional, heteroskedastic u)", required=False), col("group", "Group for efficiency summaries (optional)", required=False),
+                 sel("frontier", "Frontier", [["production", "Production (output frontier)"], ["cost", "Cost (cost frontier)"]], "production"),
+                 sel("distribution", "Distribution of inefficiency", [["half-normal", "Half-normal"], ["exponential", "Exponential"], ["truncated", "Truncated normal"]], "half-normal"),
+                 sel("log", "Take logs of output and inputs", [["yes", "Yes (Cobb-Douglas frontier)"], ["no", "No (already in logs)"]], "yes")],
+         example=dict(file=PR + "ricefarms.csv", spec=dict(y="goutput", x=["size", "seed", "urea", "totlabor"], group="region"))),
+    dict(id="dea", group="Productivity and spatial", name="Data envelopment analysis: efficiency scores and peers", guide="productivity-guide/dea.html", fn=productivity.dea,
+         fields=[cols("inputs", "Inputs"), cols("outputs", "Outputs"), col("label", "Unit name (optional)", required=False),
+                 sel("orientation", "Orientation", [["input", "Input (minimise inputs)"], ["output", "Output (maximise outputs)"]], "input"),
+                 sel("super", "Super-efficiency ranking", [["no", "No"], ["yes", "Yes"]], "no")],
+         example=dict(file=PR + "produc_1986.csv", spec=dict(inputs=["pc", "emp"], outputs=["gsp"], label="state", super="yes"))),
+    dict(id="malmquist", group="Productivity and spatial", name="Malmquist productivity index: catch-up and frontier shift", guide="productivity-guide/malmquist.html", fn=productivity.malmquist,
+         fields=[cols("inputs", "Inputs"), cols("outputs", "Outputs"), col("id", "Unit identifier"), col("time", "Time identifier"),
+                 sel("orientation", "Orientation", [["input", "Input"], ["output", "Output"]], "input")],
+         example=dict(file=PR + "produc.csv", spec=dict(inputs=["pc", "emp"], outputs=["gsp"], id="state", time="year"))),
+    dict(id="growth", group="Productivity and spatial", name="Growth regressions: augmented Solow model and convergence", guide="productivity-guide/growth-regressions.html", fn=productivity.growth,
+         fields=[col("y0", "Initial income per worker"), col("y1", "Final income per worker"), col("invest", "Investment rate (percent of GDP)"), col("popgrowth", "Population growth (percent a year)"),
+                 col("school", "Human capital proxy, e.g. schooling (percent, optional)", required=False), col("sample", "Sample filter column (optional)", required=False), num("sample_value", "Keep rows where the filter column equals", ""),
+                 num("years", "Years between the two income observations", 25), num("gd", "g + delta", 0.05)],
+         example=dict(file=PR + "growthdj.csv", spec=dict(y0="gdp60", y1="gdp85", invest="invest", popgrowth="popgrowth", school="school", sample="oil", sample_value="no"))),
+    dict(id="prodfun", group="Productivity and spatial", name="Production and cost functions: elasticities and returns to scale", guide="productivity-guide/production-cost-function.html", fn=productivity.prodfun,
+         fields=[col("y", "Output (production) or total cost (cost function)"), cols("x", "Inputs (production) or input prices (cost)"), col("output", "Output quantity (cost function only)", required=False),
+                 sel("kind", "Function", [["production", "Production"], ["cost", "Cost"]], "production"),
+                 sel("form", "Functional form", [["cobb-douglas", "Cobb-Douglas"], ["translog", "Translog"]], "cobb-douglas"), col("normalise", "Price to divide by, imposing homogeneity (cost, optional)", required=False)],
+         example=dict(file=PR + "electricity1970.csv", spec=dict(y="cost", output="output", x=["labor", "capital", "fuel"], kind="cost", form="cobb-douglas"))),
+    dict(id="spatial_cs", group="Productivity and spatial", name="Spatial regression: Moran's I, spatial lag and spatial error", guide="productivity-guide/spatial-regression.html", fn=productivity.spatial,
+         fields=[col("y", "Dependent variable"), cols("x", "Regressors"), col("x_coord", "Coordinate x (or longitude)"), col("y_coord", "Coordinate y (or latitude)"), num("neighbours", "Nearest neighbours in the weights matrix", 5)],
+         example=dict(file=PR + "columbus.csv", spec=dict(y="crime", x=["inc", "hoval"], x_coord="x", y_coord="y", neighbours=5))),
+    dict(id="kernreg", group="Nonparametric and robust", name="Kernel and local linear regression: bandwidth by cross-validation", guide="nonparametric-guide/kernel-regression.html", fn=nonparam.kernreg,
+         fields=[col("y", "Outcome"), col("x", "Regressor (one variable)"), sel("degree", "Local polynomial", [["1", "Local linear"], ["0", "Local constant (Nadaraya-Watson)"]], "1"), sel("kernel", "Kernel", [["gaussian", "Gaussian"], ["epanechnikov", "Epanechnikov"]], "gaussian"),
+                 num("bandwidth", "Bandwidth (blank = cross-validation)", ""), num("reps", "Bootstrap replications for the linearity test", 199), num("seed", "Random seed", 0)],
+         example=dict(file=NP + "cps71.csv", spec=dict(y="logwage", x="age", reps=99))),
+    dict(id="plm", group="Nonparametric and robust", name="Partially linear model (Robinson): parametric effects with a flexible control", guide="nonparametric-guide/partially-linear.html", fn=nonparam.plm,
+         fields=[col("y", "Outcome"), cols("x", "Parametric regressors"), col("z", "Variable with an unknown functional form")],
+         example=dict(file=NP + "engel95.csv", spec=dict(y="food", x=["nkids", "logwages"], z="logexp"))),
+    dict(id="pspline", group="Nonparametric and robust", name="Penalised splines and additive models (P-splines, GCV)", guide="nonparametric-guide/splines.html", fn=nonparam.pspline,
+         fields=[col("y", "Outcome"), col("x", "Variable to smooth"), cols("z", "Linear covariates (optional)", required=False), num("knots", "Number of knots", 20), num("lambda", "Smoothing parameter (blank = generalised cross-validation)", "")],
+         example=dict(file=NP + "mcycle.csv", spec=dict(y="accel", x="times"))),
+    dict(id="robreg", group="Nonparametric and robust", name="Robust regression: Huber, bisquare, LAD and MM estimators", guide="nonparametric-guide/robust-regression.html", fn=nonparam.robreg,
+         fields=[col("y", "Outcome"), cols("x", "Regressors"), col("label", "Observation label (optional)", required=False), num("flag", "Flag observations beyond this many robust standard deviations", 2.5), num("seed", "Random seed", 0)],
+         example=dict(file=NP + "hills.csv", spec=dict(y="time", x=["dist", "climb"], label="race"))),
+    dict(id="wildboot", group="Nonparametric and robust", name="Cluster-robust inference and the wild cluster bootstrap", guide="nonparametric-guide/wild-cluster-bootstrap.html", fn=nonparam.wildboot,
+         fields=[col("y", "Outcome"), cols("x", "Regressors"), col("cluster", "Cluster identifier"), col("test", "Variable to test (blank = first regressor)", required=False),
+                 sel("weights", "Bootstrap weights", [["rademacher", "Rademacher (+1 or -1)"], ["webb", "Webb six-point (few clusters)"]], "rademacher"), num("null", "Null value", 0), num("reps", "Bootstrap replications", 999), num("seed", "Random seed", 0)],
+         example=dict(file=NP + "petersencl.csv", spec=dict(y="y", x=["x"], cluster="firm", reps=499))),
+    dict(id="kde", group="Nonparametric and robust", name="Kernel density estimation: bandwidth selection and test of modes", guide="nonparametric-guide/kernel-density.html", fn=nonparam.kde,
+         fields=[col("x", "Variable"), num("bandwidth", "Bandwidth (blank = Sheather-Jones)", ""), sel("log", "Take logs", [["no", "No"], ["yes", "Yes"]], "no"), num("modes", "Null number of modes for Silverman's test", 1), num("reps", "Bootstrap replications (0 = skip the test)", 100), num("seed", "Random seed", 0)],
+         example=dict(file=NP + "faithful.csv", spec=dict(x="waiting", reps=100))),
+    dict(id="fdr", group="Nonparametric and robust", name="Multiple testing: Bonferroni, Holm, Benjamini-Hochberg and q-values", guide="nonparametric-guide/multiple-testing.html", fn=nonparam.fdr,
+         fields=[col("p", "Column of p-values"), col("label", "Name of each test (optional)", required=False), num("alpha", "Level", 0.05)],
+         example=dict(file=NP + "coralpval.csv", spec=dict(p="p", label="id", alpha=0.05))),
+    dict(id="evt", group="Nonparametric and robust", name="Extreme value analysis: generalised Pareto tail, Hill estimator and return levels", guide="nonparametric-guide/extreme-values.html", fn=nonparam.evt,
+         fields=[col("x", "Variable (losses, claims, returns)"), sel("tail", "Tail", [["upper", "Upper tail (large values)"], ["lower", "Lower tail (large negative values)"]], "upper"), sel("returns", "Convert a price series to log returns", [["no", "No"], ["yes", "Yes"]], "no"),
+                 num("threshold", "Threshold (blank = use the quantile)", ""), num("quantile", "Threshold quantile", 0.95)],
+         example=dict(file=NP + "danish.csv", spec=dict(x="claim", threshold=10))),
 ]
 
-BY_ID = {m["id"]: m for m in MODELS}
+STAT_MODELS = stat_registry.build(col, cols, num, sel)       # the Statistics Division: its own page, registered like every other model
+STAT_GROUPS = stat_registry.STAT_GROUPS
+BY_ID = {m["id"]: m for m in MODELS + STAT_MODELS}
 GROUPS = ["Time series", "Panel data", "Causal inference", "Machine learning", "Bayesian", "Markov switching"]
 
 
@@ -474,11 +833,13 @@ def packages(model_id):
     return ["scikit-learn", "xgboost"] if model_id == "xgb" else ["scikit-learn"]
 
 
-SLOW = {"dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial"}
+SLOW = {"svr", "krls", "dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial"}
 
 
-def catalog():
-    return [dict({k: v for k, v in m.items() if k != "fn"}, packages=packages(m["id"]), slow=m["id"] in SLOW) for m in MODELS]
+def catalog(division="econometrics"):
+    """The models of one division: "econometrics" (the OES page) or "statistics" (the Statistics Division page)."""
+    models = STAT_MODELS if division == "statistics" else MODELS
+    return [dict({k: v for k, v in m.items() if k != "fn"}, packages=packages(m["id"]), slow=m["id"] in SLOW) for m in models]
 
 
 def catalog_json():
@@ -564,17 +925,34 @@ def run(model_id, csv_text, spec=None):
     if m is None:
         return {"error": f"Unknown model {model_id}."}
     try:
-        df = read_csv(csv_text) if isinstance(csv_text, str) else csv_text.copy()
-        df = prepare(df, spec.pop("ops", None))
+        if m.get("nodata") and not (isinstance(csv_text, str) and csv_text.strip()):
+            df = pd.DataFrame({"_": [0]})
+            spec.pop("ops", None)
+        else:
+            df = read_csv(csv_text) if isinstance(csv_text, str) else csv_text.copy()
+            df = prepare(df, spec.pop("ops", None))
         if spec.get("x") == "__all__":
             used = {spec.get(k) for k in ("y", "treat", "instrument", "time", "unit")}
             spec["x"] = [c for c in df.columns if c not in used and pd.api.types.is_numeric_dtype(df[c])]
         for k in ("case",):
             if k in spec and spec[k] not in (None, ""):
                 spec[k] = int(spec[k])
-        out = m["fn"](df, spec)
+        tok = start_test_log()
+        _fitstats.take_offer()
+        try:
+            with _fitstats.capture() as fits:
+                out = m["fn"](df, spec)
+            try:
+                _fitstats.add_fit_output(out, fits, m, spec)
+                _fitstats.add_other_output(out, m, spec, df)
+            except Exception:  # descriptive only: never break an estimate
+                pass
+            del fits
+        finally:
+            tlog = stop_test_log(tok)
         out["guide"] = m["guide"]
         out["engine"] = __version__
+        enrich(m, spec, None if m.get("nodata") and "_" in df.columns else df, out, tlog)
         return _clean(out)
     except OESError as e:
         return {"error": str(e)}
