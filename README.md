@@ -1,22 +1,48 @@
 # Open Econometric Systems (OES)
 
-A free, open-source econometric workspace. It runs every model of the four research guides on
+A free, open-source econometric workspace. It runs every model of the research guides on
 [tuhingm.github.io/almamun](https://tuhingm.github.io/almamun/) — time series, panel data, causal inference and
 machine learning — plus Bayesian VARs and Markov-switching models, on the user's own data, **inside the browser**. Nothing is installed and the data never leave the
 user's computer.
 
 **Use it:** <https://tuhingm.github.io/almamun/oes/>
 
-## Models (69)
+## Models (173)
+
+### Econometrics (142)
 
 | Group | Models |
 |---|---|
-| Time series | OLS with diagnostics · ARDL bounds test · NARDL · VAR · VECM · 2SLS and GMM · Local projections · Structural VAR (Cholesky, long-run, proxy) · Structural breaks (Bai-Perron) · Threshold regression (TAR / SETAR) · Smooth-transition regression (LSTAR / ESTAR) · ARIMA / SARIMA · GARCH / GJR / EGARCH · Quantile regression · Cointegration tests (Engle-Granger, Johansen, Gregory-Hansen) · Wavelet coherence |
-| Panel data | Pooled OLS · Fixed effects · Random effects · First differences · FE with Driscoll-Kraay errors · Difference GMM · Mean group / CCE-MG · PMG / MG / DFE · CS-ARDL · Panel local projections · Panel threshold regression (Hansen) · Two-way FE with cluster inference · Dynamic panel threshold · Panel cointegration · Panel quantile regression · Spatial panel (SAR, SEM, SDM) |
-| Causal inference | Difference-in-differences · Staggered DiD (Callaway-Sant'Anna) · Interrupted time series · IV (2SLS) · Regression discontinuity · Synthetic control · Generalized synthetic control · Event study (Sun-Abraham) · Synthetic DiD · Matching / IPW / doubly robust · Shift-share (Bartik) IV |
-| Machine learning | LASSO · Ridge · Elastic net · Random forest · XGBoost · Double ML (partially linear, interactive, IV) · Causal forest |
-| Bayesian | Bayesian linear regression (exact or Gibbs) · BVAR with Minnesota, Normal-Wishart, Independent Normal-Wishart or Normal-diffuse priors and block exogeneity · FAVAR · Mean-adjusted (steady-state) BVAR · Panel VAR (OLS mean group, Bayesian pooled, Zellner-Hong, hierarchical, static factor, dynamic factor) · TVP-VAR · Stochastic-volatility VAR · Mixed-frequency BVAR · Threshold BVAR · Bayesian local projections · Sign-restricted BVAR · Hierarchical panel regression |
-| Markov switching | Markov-switching regression · Markov-switching AR (Hamilton) · Markov-switching VAR (MSI, MSIH, MSIAH) · Markov-switching panel VAR · Markov switching with time-varying transition probabilities |
+| Time series (26) | OLS with diagnostics · ARDL bounds test · Nonlinear ARDL (NARDL) · Vector autoregression (VAR) · Vector error correction (VECM) · 2SLS and GMM · Local projections (impulse responses) · Structural VAR (SVAR) · Structural breaks (Bai-Perron) · Threshold regression (TAR / SETAR) · Smooth-transition regression (LSTAR / ESTAR) · ARIMA / SARIMA with forecast evaluation · GARCH, GJR and EGARCH volatility models · Quantile regression (growth at risk) · Cointegration tests (Engle-Granger, Johansen, Gregory-Hansen) · Wavelet coherence · Unit-root and stationarity tests (ADF, DF-GLS, PP, KPSS, Zivot-Andrews) · Unobserved components: trend-cycle decomposition (with HP and Hamilton filters) · Forecast comparison (rolling forecasts, Diebold-Mariano tests) · Connectedness and spillovers (Diebold-Yilmaz) · Granger causality in levels (Toda-Yamamoto) · Seasonal decomposition and adjustment (STL) · Long memory (GPH and local Whittle fractional integration) · Factor model (principal components, Bai-Ng number of factors) · Spectral analysis (cycles, coherence) · Time-varying-parameter regression (Kalman filter) |
+| Panel data (23) | Pooled OLS · Fixed effects · Random effects · Panel in first differences · Fixed effects with Driscoll-Kraay errors · Panel-corrected standard errors (PCSE, Beck-Katz) · Feasible GLS (Parks-Kmenta) · Difference GMM (Arellano-Bond) · Mean group and CCE mean group · Panel ARDL: PMG, MG and DFE · Cross-sectionally augmented ARDL (CS-ARDL) · Panel local projections · Panel threshold regression (Hansen) · Hausman-Taylor estimator (endogenous and time-invariant regressors) · Panel unit-root tests (Levin-Lin-Chu type, IPS, Fisher, Hadri) · Panel Granger causality (Dumitrescu-Hurlin) · Correlated random effects (Mundlak) and robust Hausman test · Interactive fixed effects (Bai 2009): common factors with unit-specific loadings · Two-way fixed effects: clustering, wild bootstrap, placebo · Dynamic panel threshold regression · Panel cointegration tests (Kao, Westerlund-type, CIPS) · Panel quantile regression (pooled, Canay, MM-QR) · Spatial panel models (SAR, SEM, SDM) |
+| Causal inference (16) | Difference-in-differences · Staggered DiD (Callaway-Sant'Anna) · Interrupted time series · Instrumental variables (2SLS) · Regression discontinuity · Synthetic control · Generalized synthetic control · Event study (Sun-Abraham) with pre-trend sensitivity · Synthetic difference-in-differences · Matching, IPW and doubly robust estimation · Shift-share (Bartik) instrumental variables · Weak-instrument-robust IV inference (AR, LM, CLR, LIML) · Randomised experiments: balance, adjustment, randomisation inference, power · Causal mediation analysis (ACME, ADE, sensitivity) · Lee bounds for sample selection and attrition · Distributional effects: quantile treatment effects and KS tests |
+| Machine learning (18) | LASSO · Ridge · Elastic net · Random forest · XGBoost · Support vector regression (SVR) · Kernel regularized least squares (KRLS) · Double ML: partially linear model · Double ML: interactive model (binary treatment) · Double ML: partially linear IV · Causal forest (heterogeneous effects) · Classification: logit, L1 logit, random forest, boosting (ROC, calibration) · Interpreting a machine-learning model (importance, partial dependence, interactions) · Stacking: the super learner · Heterogeneous effects in experiments: BLP, GATES and CLAN · Double-selection LASSO (post-double-selection inference) · Clustering: k-means, Gaussian mixture and Ward (number of clusters, stability) · Neural network regression (multilayer perceptron, early stopping, ensemble) |
+| Bayesian (19) | Bayesian linear regression · Bayesian VAR (Minnesota, Normal-Wishart, ...) · Factor-augmented VAR (FAVAR) · Mean-adjusted (steady-state) BVAR · Panel VAR (6 estimators) · Time-varying parameter VAR (TVP-VAR) · Stochastic-volatility VAR (SV-VAR) · Mixed-frequency BVAR (monthly + quarterly) · Threshold VAR (Bayesian) · Bayesian local projections · Sign-restricted Bayesian VAR · Hierarchical panel regression · Bayesian model averaging (g-prior, PIPs, MC3) · Bayesian logit and probit (MCMC, marginal effects) · Bayesian shrinkage regression (horseshoe, lasso, ridge priors) · Bayesian change points (exact posterior, regressions allowed) · Bayesian quantile regression (asymmetric Laplace) · Bayesian structural time series (local level / trend, seasonal, forecasts) · Bayesian count regression (Poisson, negative binomial) |
+| Markov switching (7) | Markov-switching regression · Markov-switching autoregression (Hamilton) · Markov-switching VAR · Markov-switching panel VAR · Markov switching with time-varying probabilities · Bayesian Markov-switching regression (Gibbs sampler) · Markov chain transition model (Bayesian, stationary distribution, mobility) |
+| Microeconometrics (12) | Logit and probit (binary outcome) · Ordered logit and probit (ordinal outcome) · Multinomial logit (unordered outcome) · Tobit (censored outcome) · Heckman sample-selection model · Poisson and negative-binomial regression (counts) · Zero-inflated and hurdle count models · Generalized linear model (fractional, gamma, quasi-likelihood) · Systems of equations: SUR and three-stage least squares · Panel logit and probit (pooled, random effects, fixed effects) · IV probit and control function (endogenous regressors in a binary model) · Conditional and mixed logit (discrete choice among alternatives) |
+| Finance (7) | Factor-pricing regressions (CAPM, multi-factor) and the GRS test · Value at risk and expected shortfall with backtests · Dynamic conditional correlation (DCC-GARCH) · Portfolio optimisation: minimum variance, maximum Sharpe, risk parity · Volatility forecast evaluation (QLIKE, Mincer-Zarnowitz, Diebold-Mariano) · Explosive bubble tests (SADF, GSADF) and date-stamping · Nelson-Siegel yield curve: level, slope and curvature factors |
+| Productivity and spatial (6) | Stochastic frontier analysis: technical efficiency · Data envelopment analysis: efficiency scores and peers · Malmquist productivity index: catch-up and frontier shift · Growth regressions: augmented Solow model and convergence · Production and cost functions: elasticities and returns to scale · Spatial regression: Moran's I, spatial lag and spatial error |
+| Nonparametric and robust (8) | Kernel and local linear regression: bandwidth by cross-validation · Partially linear model (Robinson): parametric effects with a flexible control · Penalised splines and additive models (P-splines, GCV) · Robust regression: Huber, bisquare, LAD and MM estimators · Cluster-robust inference and the wild cluster bootstrap · Kernel density estimation: bandwidth selection and test of modes · Multiple testing: Bonferroni, Holm, Benjamini-Hochberg and q-values · Extreme value analysis: generalised Pareto tail, Hill estimator and return levels |
+
+### Statistics Division (31)
+
+| Group | Models |
+|---|---|
+| Analysis of variance (6) | One-way ANOVA · Two-way ANOVA · Repeated-measures ANOVA · Analysis of covariance (ANCOVA) · Multivariate ANOVA (MANOVA) · Multivariate ANCOVA (MANCOVA) |
+| Nonparametric statistics (5) | Mann-Whitney U test · Wilcoxon signed-rank test · Kruskal-Wallis test · Friedman test · Kendall's tau correlation |
+| Multivariate analysis (6) | Principal component analysis (PCA) · Exploratory factor analysis (EFA) · Confirmatory factor analysis (CFA) · Linear discriminant analysis (LDA) · Canonical correlation analysis (CCA) · Correspondence analysis (CA) |
+| Survival analysis (5) | Kaplan-Meier estimator and log-rank test · Cox proportional hazards model · Accelerated failure time model · Fine-Gray competing-risks regression · Parametric survival (Weibull, exponential, log-normal) |
+| Mixed-effects and longitudinal (4) | Linear mixed-effects model (LMM) · Generalised linear mixed model (GLMM) · Generalised estimating equations (GEE) · Intraclass correlation (ICC) and reliability |
+| Resampling and simulation (3) | Bootstrap confidence intervals · Permutation tests · Power and sample-size analysis |
+| Meta-analysis (2) | Fixed-effect meta-analysis · Random-effects meta-analysis |
+
+## Output
+
+Every result carries, besides its coefficient and test tables:
+
+- **Test reports**: each test with its null and alternative hypotheses, statistic, distribution and degrees of freedom, p-value, critical values at 10%, 5% and 1% and the decision; regression diagnostics in both F and Obs*R-squared form with the test equation; unit-root, cointegration and break tests with their own tabulated or simulated critical values.
+- **Estimation statistics**: log likelihood, information criteria (per observation and total), R-squared or pseudo R-squared, dependent-variable moments, panel statistics (R-squared within/between/overall, obs per group, sigma_u, sigma_e, rho), equation statistics for systems and VARs, and the residual correlogram for time series.
+- **Full output log** (`result['log']`): the whole output as plain text, as on the web page.
 
 The Bayesian VARs follow the ECB's BEAR toolbox (Dieppe, Legrand and van Roye 2016). The Bayesian and Markov-switching
 groups have their own guides on the website, [Bayesian Guide](https://tuhingm.github.io/almamun/bayesian-guide/) and
@@ -54,7 +80,7 @@ differences, logs, growth rates, cross-sectional demeaning, sample restriction) 
 
 ## Testing
 
-`oes-engine/tests/` (161 tests) checks that every model runs on its guide example and compares the
+`oes-engine/tests/` (281 tests) checks that every model runs on its guide example and compares the
 estimates with reference implementations and published results:
 
 - OLS, VAR and VECM against statsmodels; 2SLS and GMM (all covariance options, Hansen J) against linearmodels;
