@@ -368,6 +368,12 @@ def _iv(df, roles):
     es = Y - Xs @ bs
     Vs = _hc1(Xh, es, Ih)
     out["tsls"] = dict(est=_f(bs[0]), se=_f(math.sqrt(Vs[0, 0])), p=_f(_p2(bs[0] / math.sqrt(Vs[0, 0])), 4))
+    try:   # statistics of the structural equation (residuals use the observed treatment)
+        sl = [0] + list(range(2, Xs.shape[1]))
+        Wd = float(bs[sl] @ np.linalg.pinv(Vs[np.ix_(sl, sl)]) @ bs[sl])
+        out["_stats"] = dict(y=Y, e=es, k=int(Xs.shape[1]), wald=Wd, wald_df=len(sl))
+    except Exception:
+        pass
     # reduced form
     rf, er, Ir = _ols(Y, F1)
     Vr = _hc1(F1, er, Ir)

@@ -571,9 +571,24 @@ def wildboot(df, spec):
     hist_edges = np.linspace(np.percentile(tb, 0.5), np.percentile(tb, 99.5), 21)
     hh = np.histogram(np.clip(tb, hist_edges[0], hist_edges[-1]), bins=hist_edges)[0]
     ch = [chart("Distribution of the wild bootstrap t statistic", [f"{v:.2f}" for v in hist_edges[:-1]], [("Draws", hh)], "t", "Count", "bar")]
-    return result("wildboot", "Cluster-robust inference and the wild cluster bootstrap", n, [stat("Observations", n), stat("Clusters", G), stat(f"{tv} coefficient", float(bj_), 4), stat("CR1 p-value", p_cr1, 4), stat("Wild bootstrap p-value", p_wild, 4)], tabs, ch,
+    _wbo = None
+    try:
+        from . import _fitstats as FS
+        L_, R_ = FS.resid_rows(y, e, k)
+        idx_ = list(range(1, k)); bb_ = b[idx_]
+        Fw = float(bb_ @ np.linalg.pinv(V_cr1[np.ix_(idx_, idx_)]) @ bb_) / len(idx_)
+        _wbo = FS.stats_block("Least squares (OLS) with cluster-robust (CR1) standard errors", yv,
+                              [[f"F({len(idx_)}, {G - 1}) (cluster-robust)", f(Fw, 4)], ["Prob > F", f(float(stats.f.sf(Fw, len(idx_), G - 1)), 6)]] + L_,
+                              R_ + [["Number of clusters", G]],
+                              "The F test uses the CR1 covariance with G - 1 denominator degrees of freedom, as is conventional for clustered data.")
+    except Exception:
+        _wbo = None
+    _r = result("wildboot", "Cluster-robust inference and the wild cluster bootstrap", n, [stat("Observations", n), stat("Clusters", G), stat(f"{tv} coefficient", float(bj_), 4), stat("CR1 p-value", p_cr1, 4), stat("Wild bootstrap p-value", p_wild, 4)], tabs, ch,
                   ["Cameron, Gelbach and Miller (2008): the wild cluster bootstrap-t imposes the null, flips the sign of each cluster's residuals at random (Rademacher or Webb weights) and recomputes the cluster-robust t statistic. It is more reliable than the t(G-1) test when there are few clusters or one cluster is large.",
                    "With fewer than about 12 clusters the Rademacher draws are enumerated; use Webb weights for fewer than 10 (Webb 2014). Clusters must be defined by the level at which treatment or the regressor varies and errors are correlated (Abadie, Athey, Imbens and Wooldridge 2023)."])
+    if _wbo:
+        _r["estimation_output"] = _wbo
+    return _r
 
 
 # ================================================================================================ kernel density estimation
