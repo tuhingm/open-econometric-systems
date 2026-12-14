@@ -49,7 +49,7 @@ groups have their own guides on the website, [Bayesian Guide](https://tuhingm.gi
 [Markov-Switching Guide](https://tuhingm.github.io/almamun/markov-guide/): one page per model, with pre-estimation tests,
 estimation, convergence and regime checks, diagnostics, robustness and text for the paper.
 
-DSGE models are not included: they are solved and estimated in Dynare (see the DSGE Guide).
+DSGE models run in Dynare, not in the browser: the **DSGE Lab** (<https://tuhingm.github.io/almamun/oes/dsge/>) sends a `.mod` file to the `oes-dynare` service (GNU Octave + Dynare, see `oes-dynare/README.md`).
 
 ## How it works
 
