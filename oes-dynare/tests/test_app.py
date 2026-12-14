@@ -70,3 +70,14 @@ def test_rbc_solves():
 def test_syntax_error_reports_line():
     j = client.post("/run", json={"mod": RBC.replace("a = rho * a(-1) + e;", "a = rho * a(-1) + e + ;")}).json()
     assert not j["ok"] and "line" in j["log"]
+
+
+def test_declared_names_allowed():
+    assert app.declared_names("var y py (long_name='price') c;\nvarexo e;\nparameters a;") >= {"y", "py", "c", "e", "a"}
+    app.check_mod("var py;\nvarexo e;\nmodel;\npy = 0.5*py(-1) + e;\nend;")   # no exception
+    import fastapi
+    try:
+        app.check_mod("var y;\nvarexo e;\nmodel;\ny = e;\nend;\nls")
+        raise AssertionError("undeclared ls should be refused")
+    except fastapi.HTTPException:
+        pass

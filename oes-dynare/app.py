@@ -43,6 +43,20 @@ BLOCKED_WORDS = [
 ]
 BLOCKED_RE = re.compile(r"\b(" + "|".join(map(re.escape, BLOCKED_WORDS)) + r")\b")
 BLOCKED_MACRO_RE = re.compile(r"@#\s*include")
+# Words that are harmless in Octave and common as economic variable names (py = price of output,
+# cd = credit default, ...). They are allowed when the model declares them as var, varexo or parameters.
+ALLOWED_IF_DECLARED = {"py", "ls", "dir", "cd", "kill", "glob"}
+DECL_RE = re.compile(r"(?<![\w.])(?:var|varexo|varexo_det|parameters)\b([^;]*);", re.S)
+
+
+def declared_names(text: str) -> set[str]:
+    """Names declared in var / varexo / parameters statements (options, TeX names and long names removed)."""
+    names: set[str] = set()
+    no_comments = re.sub(r"//[^\n]*|%[^\n]*|/\*.*?\*/", " ", text, flags=re.S)
+    for m in DECL_RE.finditer(no_comments):
+        body = re.sub(r"\$[^$]*\$|\([^)]*\)", " ", m.group(1))
+        names.update(re.findall(r"[A-Za-z_]\w*", body))
+    return names
 
 app = FastAPI(title="OES Dynare service", version="1.0.0")
 origins = [o.strip() for o in os.environ.get("OES_ALLOWED_ORIGINS", "*").split(",") if o.strip()]
@@ -60,13 +74,17 @@ def check_mod(text: str) -> None:
         raise HTTPException(413, f"The model file is larger than {MAX_MOD_BYTES // 1000} KB.")
     if not re.search(r"\bmodel\b", text):
         raise HTTPException(422, "No model block found. A .mod file needs a 'model; ... end;' block.")
-    m = BLOCKED_RE.search(text) or BLOCKED_MACRO_RE.search(text)
+    declared = declared_names(text)
+    m = next((x for x in BLOCKED_RE.finditer(text)
+              if not (x.group(0) in ALLOWED_IF_DECLARED and x.group(0) in declared)), None)
+    m = m or BLOCKED_MACRO_RE.search(text)
     if m:
         line = text.count("\n", 0, m.start()) + 1
         raise HTTPException(
             422,
             f"Line {line}: '{m.group(0)}' is not allowed in the online lab (no file, shell or network "
-            "commands, also in comments). Remove it, or run the model in Dynare on your own computer.",
+            "commands, also in comments). Rename it (for a variable, add a suffix such as "
+            f"'{m.group(0)}_t'), remove it, or run the model in Dynare on your own computer.",
         )
 
 
