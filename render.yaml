@@ -12,3 +12,13 @@ services:
         value: 3.12.7
       - key: OES_ALLOWED_ORIGINS
         value: https://tuhingm.github.io
+  - type: web
+    name: oes-dynare
+    runtime: docker
+    plan: free
+    rootDir: oes-dynare
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: OES_ALLOWED_ORIGINS
+        value: https://tuhingm.github.io
