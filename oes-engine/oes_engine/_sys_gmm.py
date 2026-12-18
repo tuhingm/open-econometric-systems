@@ -227,7 +227,10 @@ def sys_gmm(df, unit, time, y, lags_y=1, exog=(), endog=(), gmm_lags=(2, None), 
     for label, grp in (("GMM instruments for the level equations", groups["gmm_level"]), ("IV-style instruments", groups["iv"])):
         g = [c for c in grp if c in used]
         rest = [c for c in used if c not in g]
-        if not g or len(rest) <= k:
+        if not g:
+            continue
+        if len(rest) <= k:
+            out["diff_hansen"].append((label, np.nan, len(rest) - k, np.nan, np.nan, len(g), np.nan))
             continue
         sub = _fit(blocks, rest, level)
         j_sub, df_sub = sub["hansen"], len(rest) - k

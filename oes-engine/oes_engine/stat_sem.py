@@ -309,7 +309,7 @@ def sem(df, spec):
     struct = sorted({mdl.ix[t] for pair in reg for t in pair})
     if reg and len(struct) > 2:
         Dd, Ii, Tt = _effects(mdl, th, struct)
-        if np.abs(Ii).max() > 0:
+        if np.abs(Tt).max() > 0:
             def grad_eff(fn):
                 g = np.zeros(q)
                 for a_ in range(mdl.na):
@@ -321,9 +321,10 @@ def sem(df, spec):
             eff_rows = []
             for a, i in enumerate(struct):
                 for b, j in enumerate(struct):
-                    if a == b or abs(Tt[a, b]) < 1e-12 or abs(Ii[a, b]) < 1e-12:
+                    if a == b or (abs(Tt[a, b]) < 1e-12 and abs(Dd[a, b]) < 1e-12):
                         continue
-                    for kind, M, k_ in (("direct", Dd, 0), ("indirect", Ii, 1), ("total", Tt, 2)):
+                    kinds = (("direct", Dd, 0), ("indirect", Ii, 1), ("total", Tt, 2)) if abs(Ii[a, b]) >= 1e-12 else (("direct", Dd, 0), ("total", Tt, 2))
+                    for kind, M, k_ in kinds:
                         gi = grad_eff(lambda t, a=a, b=b, k_=k_: _effects(mdl, t, struct)[k_][a, b])
                         s_ = float(np.sqrt(max(gi @ V @ gi, 0))) if np.all(np.isfinite(V)) else np.nan
                         eff_rows.append(row(f"{names[j]} -> {names[i]} ({kind})", M[a, b], s_, M[a, b] * sd[j] / sd[i]))
