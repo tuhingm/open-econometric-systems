@@ -405,8 +405,10 @@ def fourier_ur(df, spec):
              "reject" if kp[0] > kp[3]["5%"] else "do not reject"]]
     tabs = [table(f"Fourier unit-root and stationarity tests: {y} ({det})",
                   ["Test", "H0", "Frequency k", "Lags", "Statistic", "1% cv", "5% cv", "10% cv", "Simulated p", "At 5%"], rows,
-                  f"Critical values and p-values of the Fourier tests are simulated for this sample size and frequency ({sims} replications). "
-                  "The F test uses the largest F over k = 1 to the maximum frequency, as k is chosen by the smallest SSR.")]
+                  f"Critical values and p-values of the Fourier tests are simulated for this sample size, frequency and lag order ({sims} replications). "
+                  + ("The frequency was fixed, so the F test is compared with the F at that frequency."
+                     if kf not in (None, "", "auto") else
+                     "The F test uses the largest F over k = 1 to the maximum frequency, as k is chosen by the smallest SSR."))]
     for nm, st_, pv in (("Fourier ADF", tau, p_t), ("F test (Fourier terms)", F, p_F), ("Fourier KPSS", ks, p_k)):
         test_row(nm, st_, pv)
     # fitted Fourier component of the level (for the chart)
