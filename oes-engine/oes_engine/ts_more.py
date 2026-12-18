@@ -350,8 +350,8 @@ def sim_fadf(T, k, trend, sims, rng, kmax=5, p=0, fixed_k=False):
     tau, F = np.empty(sims), np.empty(sims)
     for i in range(sims):
         y = np.cumsum(rng.standard_normal(T))
-        tau[i] = _fadf_reg(y, k, p, trend)[0]
-        F[i] = _fadf_reg(y, k, p, trend)[1] if fixed_k else max(_fadf_reg(y, kk, p, trend)[1] for kk in range(1, kmax + 1))
+        tau[i], Fk = _fadf_reg(y, k, p, trend)[:2]
+        F[i] = Fk if fixed_k else max([Fk] + [_fadf_reg(y, kk, p, trend)[1] for kk in range(1, kmax + 1) if kk != k])
     return tau, F
 
 
@@ -379,6 +379,9 @@ def fourier_ur(df, spec):
         k = kk = int_option(spec, "k", 1, 1, 5, "Frequency k")
         p = min(range(0, pmax + 1), key=lambda pp: (lambda r: r[3] * np.log(r[2] / r[3]) + r[4] * np.log(r[3]))(_fadf_reg(x, k, pp, trend, start=pmax)))
     tau, F, ssr, n, m = _fadf_reg(x, k, p, trend)
+    if kf in (None, "", "auto"):
+        # the null draws are the largest F over k = 1..kmax at lag p, so the observed F is that same statistic
+        F = max([F] + [_fadf_reg(x, kj, p, trend)[1] for kj in range(1, kmax + 1) if kj != k])
     lags = int(4 * (T / 100) ** 0.25)
     ks, _ = fkpss_stat(x, kk, trend, lags)
     tau_d, F_d = sim_fadf(T, k, trend, sims, rng, kmax, p=p, fixed_k=kf not in (None, "", "auto"))
