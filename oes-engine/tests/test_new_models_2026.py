@@ -382,3 +382,103 @@ def test_gvar_example_runs():
     assert s["Largest eigenvalue modulus"] < 1
     corr = [t for t in r["tables"] if t["title"].startswith("Average pairwise")][0]["rows"]
     assert abs(float(corr[0][3])) < abs(float(corr[0][1]))
+
+
+# ------------------------------------------------------------------------------------------------ code review fixes
+def test_system_gmm_reports_a_difference_in_hansen_test_it_cannot_compute():
+    from oes_engine import panel_more
+    r = panel_more.sys_gmm(_employment(), dict(y="log_emp", unit="firm", time="year", collapse="yes", gmm_last=2,
+                                               time_dummies="no", steps="one"))
+    t = rows(T(r, "Specification tests"))
+    row = t["Difference-in-Hansen: GMM instruments for the level equations (1 df)"]
+    assert row[1] == "not computed" and "not over-identified" in row[3]
+
+
+def test_qardl_rejects_a_block_longer_than_half_the_sample():
+    from oes_engine import ts_more
+    from oes_engine.core import OESError
+    rng = np.random.default_rng(0)
+    x = np.cumsum(rng.normal(size=70))
+    y = 0.5 * x + rng.normal(size=70)
+    with pytest.raises(OESError, match="block length"):
+        ts_more.qardl(pd.DataFrame({"y": y, "x": x}), dict(y="y", x=["x"], p=1, q=1, boot=20, block=50))
+
+
+def test_fourier_cointegration_rejects_more_coefficients_than_the_sample_supports():
+    from oes_engine import ts_more
+    from oes_engine.core import OESError
+    rng = np.random.default_rng(1)
+    X = np.cumsum(rng.normal(size=(55, 4)), axis=0)
+    d = pd.DataFrame(X, columns=["x1", "x2", "x3", "x4"]).assign(y=X.sum(1) + rng.normal(size=55))
+    with pytest.raises(OESError, match="usable observations"):
+        ts_more.fourier_coint(d, dict(y="y", x=["x1", "x2", "x3", "x4"], leads=6, sims=100))
+
+
+def test_fourier_adf_null_uses_the_selected_lags_and_frequency_rule():
+    from oes_engine import ts_more
+    # with lags the simulated tau is the tau of the same regression on a random walk
+    tau, _ = ts_more.sim_fadf(120, 1, False, 3, np.random.default_rng(9), kmax=1, p=3)
+    y = np.cumsum(np.random.default_rng(9).standard_normal(120))
+    assert tau[0] == pytest.approx(ts_more._fadf_reg(y, 1, 3, False)[0])
+    # with a fixed frequency the simulated F is the F at that frequency, not the largest over frequencies
+    _, F_fix = ts_more.sim_fadf(120, 2, False, 3, np.random.default_rng(9), kmax=5, fixed_k=True)
+    _, F_max = ts_more.sim_fadf(120, 2, False, 3, np.random.default_rng(9), kmax=5)
+    assert F_fix[0] == pytest.approx(ts_more._fadf_reg(y, 2, 0, False)[1])
+    assert F_max[0] == pytest.approx(max(ts_more._fadf_reg(y, kk, 0, False)[1] for kk in range(1, 6)))
+    # choosing k by the smallest SSR is choosing the largest F, so the observed F matches the maximum rule
+    k, p = ts_more.fadf_select(y, False, 5, 0)
+    assert ts_more._fadf_reg(y, k, 0, False)[1] == pytest.approx(F_max[0])
+
+
+def test_gvar_shock_fields_take_names():
+    m = next(m for m in E.MODELS if m["id"] == "gvar")
+    types = {f_["key"]: f_["type"] for f_ in m["fields"]}
+    assert types["shock_unit"] == "str" and types["shock_var"] == "str"
+    r = example("gvar")
+    assert "error" not in r
+
+
+def test_gvar_correlation_table_uses_levels_in_the_differences_model():
+    from oes_engine import panel_more
+    from test_models import site
+    d = pd.read_csv(site("panel-data-guide/examples/gvar_growth.csv"))
+    spec = dict(vars=["log_gdp_pc", "saving_rate"], unit="country", time="year", weights="output", p=1, q=1)
+    lev = T(panel_more.gvar(d, dict(spec, form="levels", trend="yes")), "Average pairwise")
+    dif = T(panel_more.gvar(d, dict(spec, form="differences", trend="no")), "Average pairwise")
+    assert lev["columns"][1] == "Levels"
+    assert [r_[1:3] for r_ in dif["rows"]] == [r_[1:3] for r_ in lev["rows"]]
+
+
+def test_gvar_collinear_regressors_give_a_clear_error():
+    from oes_engine import panel_more
+    from oes_engine.core import OESError
+    rng = np.random.default_rng(2)
+    rows_ = [dict(c=c, t=t, a=rng.normal(), b=1.0) for c in "ABCD" for t in range(40)]
+    with pytest.raises(OESError, match="collinear"):
+        panel_more.gvar(pd.DataFrame(rows_), dict(vars=["a", "b"], unit="c", time="t", p=1, q=1))
+
+
+def _chain_data(n=400, seed=4):
+    rng = np.random.default_rng(seed)
+    x = rng.normal(size=n)
+    m = 0.6 * x + rng.normal(size=n)
+    y = 0.5 * m + rng.normal(size=n)
+    return pd.DataFrame({"x": x, "m": m, "y": y})
+
+
+def test_sem_effects_table_keeps_paths_without_an_indirect_route():
+    from oes_engine import stat_sem
+    r = stat_sem.sem(_chain_data(), dict(model="m ~ x\ny ~ m"))
+    eff = [x[0] for x in T(r, "Direct, indirect and total effects")["rows"]]
+    assert "m -> y (direct)" in eff and "m -> y (total)" in eff and "m -> y (indirect)" not in eff
+    assert "x -> y (indirect)" in eff and "x -> y (direct)" in eff
+
+
+def test_sem_effects_table_appears_without_mediation():
+    from oes_engine import stat_sem
+    rng = np.random.default_rng(6)
+    d = pd.DataFrame(rng.normal(size=(300, 2)), columns=["x1", "x2"])
+    d["y"] = 0.4 * d.x1 - 0.3 * d.x2 + rng.normal(size=300)
+    r = stat_sem.sem(d, dict(model="y ~ x1 + x2"))
+    eff = rows(T(r, "Direct, indirect and total effects"))
+    assert eff["x1 -> y (direct)"][1] == pytest.approx(eff["x1 -> y (total)"][1])

@@ -38,6 +38,11 @@ def num(key, label, default, help=""):
     return {"key": key, "label": label, "type": "num", "default": default, "help": help}
 
 
+def txt(key, label, default="", help=""):
+    """A short free-text input (a name rather than a number)."""
+    return {"key": key, "label": label, "type": "str", "default": default, "help": help}
+
+
 def sel(key, label, options, default, help=""):
     return {"key": key, "label": label, "type": "select", "options": options, "default": default, "help": help}
 
@@ -227,7 +232,7 @@ MODELS = [
                  num("p", "Lags of the domestic variables", 1), num("q", "Lags of the foreign variables", 1),
                  sel("form", "Variables in", [["levels", "Levels"], ["differences", "First differences"]], "levels"),
                  sel("trend", "Linear trend", [["no", "No"], ["yes", "Yes"]], "no"),
-                 num("shock_unit", "Shocked unit (blank = first unit)", ""), num("shock_var", "Shocked variable (blank = first variable)", ""),
+                 txt("shock_unit", "Shocked unit (blank = first unit)"), txt("shock_var", "Shocked variable (blank = first variable)"),
                  num("horizon", "Response horizon", 10)],
          example=dict(file=PD + "gvar_growth.csv", spec=dict(vars=["log_gdp_pc", "saving_rate"], unit="country", time="year", weights="output",
                                                              p=1, q=1, form="levels", trend="yes", shock_unit="USA", shock_var="log_gdp_pc", horizon=10))),
