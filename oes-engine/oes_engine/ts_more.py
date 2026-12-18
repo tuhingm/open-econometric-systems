@@ -379,9 +379,14 @@ def fourier_ur(df, spec):
         k = kk = int_option(spec, "k", 1, 1, 5, "Frequency k")
         p = min(range(0, pmax + 1), key=lambda pp: (lambda r: r[3] * np.log(r[2] / r[3]) + r[4] * np.log(r[3]))(_fadf_reg(x, k, pp, trend, start=pmax)))
     tau, F, ssr, n, m = _fadf_reg(x, k, p, trend)
+    kF = k
     if kf in (None, "", "auto"):
-        # the null draws are the largest F over k = 1..kmax at lag p, so the observed F is that same statistic
-        F = max([F] + [_fadf_reg(x, kj, p, trend)[1] for kj in range(1, kmax + 1) if kj != k])
+        # the null draws are the largest F over k = 1..kmax at lag p, so the observed F is that same statistic,
+        # reported with the frequency that gives it
+        for kj in range(1, kmax + 1):
+            Fj = _fadf_reg(x, kj, p, trend)[1] if kj != k else F
+            if Fj > F:
+                F, kF = Fj, kj
     lags = int(4 * (T / 100) ** 0.25)
     ks, _ = fkpss_stat(x, kk, trend, lags)
     tau_d, F_d = sim_fadf(T, k, trend, sims, rng, kmax, p=p, fixed_k=kf not in (None, "", "auto"))
@@ -398,7 +403,7 @@ def fourier_ur(df, spec):
     det = "constant and trend" if trend else "constant"
     rows = [["Fourier ADF (Enders-Lee 2012)", "unit root", k, p, f(tau, 4), f(cv_t[0], 3), f(cv_t[1], 3), f(cv_t[2], 3), f(p_t, 4),
              "reject" if tau < cv_t[1] else "do not reject"],
-            ["F test of the Fourier terms (in the Fourier ADF)", "no Fourier terms (linear)", k, p, f(F, 4), f(cv_F[0], 3), f(cv_F[1], 3), f(cv_F[2], 3), f(p_F, 4),
+            ["F test of the Fourier terms (in the Fourier ADF)", "no Fourier terms (linear)", kF, p, f(F, 4), f(cv_F[0], 3), f(cv_F[1], 3), f(cv_F[2], 3), f(p_F, 4),
              "reject" if F > cv_F[1] else "do not reject"],
             ["Fourier KPSS (Becker-Enders-Lee 2006)", "stationary", kk, lags, f(ks, 4), f(cv_k[0], 4), f(cv_k[1], 4), f(cv_k[2], 4), f(p_k, 4),
              "reject" if ks > cv_k[1] else "do not reject"],
