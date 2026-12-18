@@ -445,6 +445,9 @@ def test_fourier_ur_reports_the_largest_f_when_the_frequency_is_chosen():
     r = ts_more.fourier_ur(pd.DataFrame({"y": x}), dict(y="y", trend="ct", sims=100, seed=1))
     row = next(r_ for r_ in T(r, "Fourier unit-root")["rows"] if r_[0].startswith("F test"))
     assert float(row[4]) == pytest.approx(F_max, abs=1e-4)
+    # the row shows the frequency that gives that F, not the frequency chosen by the smallest SSR
+    k_F = max(range(1, 6), key=lambda kk: ts_more._fadf_reg(x, kk, p, True)[1])
+    assert k_F != k and row[2] == k_F
 
 def test_gvar_shock_fields_take_names():
     m = next(m for m in E.MODELS if m["id"] == "gvar")
