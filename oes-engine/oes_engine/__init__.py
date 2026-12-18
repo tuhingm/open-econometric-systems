@@ -15,6 +15,7 @@ import pandas as pd
 
 from . import bayes, bayes_extra, bayes_more, breaks, causal, causal_extra, lp, markov, micro, ml, panel, pthreshold, pvar, smooth, statespace_var, svar, tar, timeseries, ts_extra
 from . import panel_extra, ml_extra
+from . import panel_more, ts_more
 from . import finance, nonparam, productivity
 from . import stat_registry
 from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
@@ -22,7 +23,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.6.7"
+__version__ = "1.7.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -194,12 +195,42 @@ MODELS = [
                            dict(op="lag", vars=["log_capital"], lags=[1, 2], unit="firm", time="year")],
                       spec=dict(y="log_emp", x=["log_wage", "log_wage_l1", "log_capital", "log_capital_l1", "log_capital_l2", "log_output",
                                                 "log_output_l1", "log_output_l2"], unit="firm", time="year", lags_y=2))),
+    dict(id="sys_gmm", group="Panel data", name="System GMM (Blundell-Bond)", guide="panel-data-guide/system-gmm.html", fn=panel_more.sys_gmm,
+         fields=[col("y", "Dependent variable"), cols("x", "Exogenous regressors", required=False),
+                 cols("endog", "Endogenous regressors (instrumented GMM-style)", required=False), UNIT, PTIME,
+                 num("lags_y", "Lags of the dependent variable", 1), num("gmm_first", "First instrument lag", 2),
+                 num("gmm_last", "Last instrument lag (blank = all)", ""), sel("collapse", "Collapse instruments", [["no", "No"], ["yes", "Yes"]], "no"),
+                 sel("steps", "Estimator", [["two", "Two-step (Windmeijer standard errors)"], ["one", "One-step (robust standard errors)"]], "two"),
+                 sel("time_dummies", "Time dummies", [["yes", "Yes"], ["no", "No"]], "yes"),
+                 sel("equations", "Equations", [["system", "System (differences and levels)"], ["difference", "Differences only (Arellano-Bond, for comparison)"]], "system")],
+         example=dict(file=PD + "employment.csv",
+                      spec=dict(y="log_emp", x=[], endog=["log_wage", "log_capital"], unit="firm", time="year", lags_y=1, gmm_last=3, collapse="no", steps="two"))),
     dict(id="mg", group="Panel data", name="Mean group and CCE mean group", guide="panel-data-guide/mg.html", fn=panel.mg,
          fields=[col("y", "Dependent variable"), cols("x", "Regressors"), UNIT, PTIME,
                  sel("method", "Estimator", [["mg", "Mean group (Pesaran-Smith)"], ["cce", "CCE mean group (Pesaran 2006)"]], "mg"),
                  sel("trend", "Unit trends (MG)", [["no", "No"], ["yes", "Yes"]], "no")],
          example=dict(file=PD + "growth_saving.csv", ops=[dict(op="growth", vars=["gdp"], unit="country", time="year")],
                       spec=dict(y="g_gdp", x=["sr"], unit="country", time="year", method="mg"))),
+    dict(id="amg", group="Panel data", name="Augmented mean group (AMG)", guide="panel-data-guide/amg.html", fn=panel_more.amg,
+         fields=[col("y", "Dependent variable"), cols("x", "Regressors"), UNIT, PTIME,
+                 sel("cdp", "Common dynamic process", [["regressor", "Extra regressor in every unit (AMG)"], ["imposed", "Imposed with a unit coefficient"]], "regressor"),
+                 sel("trend", "Unit trends", [["no", "No"], ["yes", "Yes"]], "no")],
+         example=dict(file=PD + "gasoline.csv", spec=dict(y="lgaspcar", x=["lincomep", "lrpmg", "lcarpcap"], unit="country", time="year", cdp="regressor"))),
+    dict(id="pfmols", group="Panel data", name="Panel FMOLS and CCR (group-mean, Pedroni)", guide="panel-data-guide/panel-fmols.html", fn=panel_more.pfmols,
+         fields=[col("y", "Dependent variable"), cols("x", "Regressors (I(1), cointegrated with y)"), UNIT, PTIME,
+                 sel("method", "Estimator shown first", [["fmols", "Fully modified OLS (FMOLS)"], ["ccr", "Canonical cointegrating regression (CCR)"]], "fmols"),
+                 sel("trend", "Deterministic terms", [["c", "Unit constant"], ["ct", "Unit constant and trend"]], "c")],
+         example=dict(file=PD + "gasoline.csv", spec=dict(y="lgaspcar", x=["lincomep", "lrpmg", "lcarpcap"], unit="country", time="year", method="fmols", trend="c"))),
+    dict(id="gvar", group="Panel data", name="Global VAR (GVAR)", guide="panel-data-guide/gvar.html", fn=panel_more.gvar,
+         fields=[cols("vars", "Variables of each country model"), UNIT, PTIME,
+                 col("weights", "Size variable for the weights (blank = equal weights)", required=False),
+                 num("p", "Lags of the domestic variables", 1), num("q", "Lags of the foreign variables", 1),
+                 sel("form", "Variables in", [["levels", "Levels"], ["differences", "First differences"]], "levels"),
+                 sel("trend", "Linear trend", [["no", "No"], ["yes", "Yes"]], "no"),
+                 num("shock_unit", "Shocked unit (blank = first unit)", ""), num("shock_var", "Shocked variable (blank = first variable)", ""),
+                 num("horizon", "Response horizon", 10)],
+         example=dict(file=PD + "gvar_growth.csv", spec=dict(vars=["log_gdp_pc", "saving_rate"], unit="country", time="year", weights="output",
+                                                             p=1, q=1, form="levels", trend="yes", shock_unit="USA", shock_var="log_gdp_pc", horizon=10))),
     dict(id="pmg", group="Panel data", name="Panel ARDL: PMG, MG and DFE", guide="panel-data-guide/pmg.html", fn=panel.pmg,
          fields=[col("y", "Dependent variable"), cols("x", "Regressors"), UNIT, PTIME,
                  sel("method", "Main estimator", [["pmg", "Pooled mean group"], ["mg", "Mean group"], ["dfe", "Dynamic fixed effects"]], "pmg")],
@@ -588,6 +619,28 @@ MODELS += [
     dict(id="cointegration", group="Time series", name="Cointegration tests (Engle-Granger, Johansen, Gregory-Hansen)", guide="time-series-guide/cointegration.html", fn=ts_extra.cointegration,
          fields=[col("y", "Dependent variable"), cols("x", "Regressors"), TIME, num("sims", "Simulation replications (break test critical values)", 100), num("seed", "Random seed", 0)],
          example=dict(file=OX + "taylor.csv", spec=dict(y="fedfunds", x=["inflation"], time="date", sims=60))),
+    dict(id="qardl", group="Time series", name="Quantile ARDL (QARDL)", guide="time-series-guide/qardl.html", fn=ts_more.qardl,
+         fields=[col("y", "Dependent variable"), cols("x", "Long-run regressors"), TIME,
+                 num("p", "Lags of y (p; blank or auto = BIC)", "auto"), num("q", "Lags of x (q)", 1),
+                 num("taus", "Quantiles (comma separated)", "0.1, 0.25, 0.5, 0.75, 0.9"),
+                 num("boot", "Bootstrap replications", 200), num("block", "Block length (blank = n^(1/3))", ""), num("seed", "Random seed", 0)],
+         example=dict(file=TS + "dividends_earnings.csv", spec=dict(y="log_real_dividend", x=["log_real_earnings"], time="year", p="auto", boot=100))),
+    dict(id="qq", group="Time series", name="Quantile-on-quantile regression", guide="time-series-guide/quantile-on-quantile.html", fn=ts_more.qq,
+         fields=[col("y", "Dependent variable"), col("x", "Explanatory variable"), TIME,
+                 sel("step", "Quantile grid", [["0.1", "0.1, 0.2, ..., 0.9"], ["0.05", "0.05, 0.10, ..., 0.95 (slower)"]], "0.1"),
+                 num("bandwidth", "Kernel bandwidth h", 0.05), sel("lag_y", "Include y(t-1)", [["yes", "Yes"], ["no", "No"]], "yes")],
+         example=dict(file=OX + "markets.csv", spec=dict(y="krw_change", x="sp500_return", time="date", step="0.1", bandwidth=0.05))),
+    dict(id="fourier_ur", group="Time series", name="Fourier unit-root and stationarity tests (smooth breaks)", guide="time-series-guide/fourier-unit-root.html", fn=ts_more.fourier_ur,
+         fields=[col("y", "Series"), TIME, sel("trend", "Deterministic terms", [["c", "Constant"], ["ct", "Constant and trend"]], "c"),
+                 num("k", "Frequency k (blank = smallest SSR)", ""), num("kmax", "Largest frequency", 5), num("maxlag", "Maximum ADF lag (BIC)", 8),
+                 num("sims", "Simulation replications (critical values)", 1000), num("seed", "Random seed", 0)],
+         example=dict(file=TS + "us_monthly.csv", spec=dict(y="gs10", time="date", trend="c", sims=500))),
+    dict(id="fourier_coint", group="Time series", name="Fourier cointegration test (Tsong et al.)", guide="time-series-guide/fourier-cointegration.html", fn=ts_more.fourier_coint,
+         fields=[col("y", "Dependent variable"), cols("x", "Regressors (up to four)"), TIME,
+                 sel("trend", "Deterministic terms", [["c", "Constant"], ["ct", "Constant and trend"]], "c"),
+                 num("leads", "Leads and lags of the differences (DOLS)", 2), num("kmax", "Largest frequency", 3),
+                 num("sims", "Simulation replications (critical values)", 1000), num("seed", "Random seed", 0)],
+         example=dict(file=TS + "dividends_earnings.csv", spec=dict(y="log_real_dividend", x=["log_real_earnings"], time="year", trend="c", sims=500))),
     dict(id="wavelet", group="Time series", name="Wavelet coherence", guide="time-series-guide/wavelet.html", fn=ts_extra.wavelet,
          fields=[col("x", "First series"), col("y", "Second series"), TIME, num("pmin", "Shortest period", 16), num("pmax", "Longest period", ""), num("sims", "Simulation replications", 100), num("seed", "Random seed", 0)],
          example=dict(file=OX + "wavelet_us.csv", spec=dict(x="infl", y="m2", time="date", pmin=16, pmax=256, sims=60))),
@@ -833,7 +886,7 @@ def packages(model_id):
     return ["scikit-learn", "xgboost"] if model_id == "xgb" else ["scikit-learn"]
 
 
-SLOW = {"svr", "krls", "dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial"}
+SLOW = {"svr", "krls", "dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial", "qardl", "qq"}
 
 
 def catalog(division="econometrics"):

@@ -1,7 +1,7 @@
 """Registry of the Statistics Division: 31 methods in seven categories, with their input fields and the example each one is
 tested on. __init__.py calls build() with the field helpers, so the models are registered like every other OES model.
 Each entry carries the category (group), a code (A1 ... G2), the guide page and a documented public example dataset."""
-from . import stat_anova, stat_meta, stat_mixed, stat_multivariate, stat_nonparam, stat_resample, stat_survival
+from . import stat_anova, stat_meta, stat_mixed, stat_multivariate, stat_nonparam, stat_resample, stat_sem, stat_survival
 
 SX = "stat-guide/examples/"
 G_ANOVA = "Analysis of variance"
@@ -86,6 +86,14 @@ def build(col, cols, num, sel):
     add(id="stat_ca", code="C6", group=G_MULTI, name="Correspondence analysis (CA)", guide="stat-guide/correspondence-analysis.html", fn=stat_multivariate.ca,
         fields=[col("row_var", "Row variable (a category, or the row label of a count table)"), col("col_var", "Column variable (one row per case; leave blank for a count table)", required=False), cols("counts", "Count columns (for a table that is already cross-tabulated)", required=False)],
         example=dict(file=SX + "caith.csv", spec=dict(row_var="eye", counts=["fair", "red", "medium", "dark", "black"])))
+    add(id="stat_sem", code="C7", group=G_MULTI, name="Structural equation model (SEM)", guide="stat-guide/sem.html", fn=stat_sem.sem,
+        fields=[dict(key="model", label="Model (=~ measurement, ~ regression, ~~ covariance; one relation per line)", type="text", required=True,
+                     default="ind60 =~ x1 + x2 + x3\ndem60 =~ y1 + y2 + y3 + y4\ndem65 =~ y5 + y6 + y7 + y8\ndem60 ~ ind60\ndem65 ~ ind60 + dem60", help=""),
+                ALPHA],
+        example=dict(file=SX + "political_democracy.csv",
+                     spec=dict(model="# measurement model\nind60 =~ x1 + x2 + x3\ndem60 =~ y1 + y2 + y3 + y4\ndem65 =~ y5 + y6 + y7 + y8\n"
+                                     "# regressions\ndem60 ~ ind60\ndem65 ~ ind60 + dem60\n"
+                                     "# residual correlations\ny1 ~~ y5\ny2 ~~ y4 + y6\ny3 ~~ y7\ny4 ~~ y8\ny6 ~~ y8")))
     TIME = col("time", "Follow-up time")
     EVENT = col("event", "Event indicator (1 = event, 0 = censored)")
     add(id="stat_km", code="D1", group=G_SURV, name="Kaplan-Meier estimator and log-rank test", guide="stat-guide/kaplan-meier.html", fn=stat_survival.kaplan_meier,
