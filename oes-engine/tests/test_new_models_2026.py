@@ -430,6 +430,22 @@ def test_fourier_adf_null_uses_the_selected_lags_and_frequency_rule():
     assert ts_more._fadf_reg(y, k, 0, False)[1] == pytest.approx(F_max[0])
 
 
+
+def test_fourier_ur_reports_the_largest_f_when_the_frequency_is_chosen():
+    """With lag selection on a common sample, the k with the smallest SSR need not give the largest F in the final
+    regression. The null draws are the largest F over k at the chosen lag, so the observed F must be the same statistic."""
+    from oes_engine import ts_more
+    rng = np.random.default_rng(35)
+    T_ = 120
+    x = np.cumsum(rng.standard_normal(T_)) + 3 * np.sin(np.linspace(0, 6, T_))
+    k, p = ts_more.fadf_select(x, True, 5, 8)
+    F_k = ts_more._fadf_reg(x, k, p, True)[1]
+    F_max = max(ts_more._fadf_reg(x, kk, p, True)[1] for kk in range(1, 6))
+    assert F_max > F_k * 1.05      # the two statistics differ for this series
+    r = ts_more.fourier_ur(pd.DataFrame({"y": x}), dict(y="y", trend="ct", sims=100, seed=1))
+    row = next(r_ for r_ in T(r, "Fourier unit-root")["rows"] if r_[0].startswith("F test"))
+    assert float(row[4]) == pytest.approx(F_max, abs=1e-4)
+
 def test_gvar_shock_fields_take_names():
     m = next(m for m in E.MODELS if m["id"] == "gvar")
     types = {f_["key"]: f_["type"] for f_ in m["fields"]}
