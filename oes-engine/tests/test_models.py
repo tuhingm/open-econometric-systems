@@ -73,7 +73,7 @@ def test_catalog_covers_every_guide_page():
     for folder, slugs in pages.items():
         for s in slugs:
             assert f"{folder}/{s}.html" in guides, f"{folder}/{s}.html has no OES model"
-    assert len(E.MODELS) == 142                                  # econometrics models (the statistics division is separate)
+    assert len(E.MODELS) == 150                                  # econometrics models (the statistics division is separate)
     assert all(m["guide"] for m in E.MODELS)                       # every model links to a guide page
     json.dumps(E.catalog())
 
