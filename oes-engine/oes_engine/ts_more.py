@@ -89,6 +89,9 @@ def qardl(df, spec):
     R = int_option(spec, "boot", 200, 20, 2000, "Bootstrap replications")
     L = spec.get("block")
     L = max(1, int(round(m ** (1 / 3)))) if L in (None, "", "auto") else int_option(spec, "block", 4, 1, 50, "Block length")
+    if L > m // 2:
+        raise OESError(f"The bootstrap block length ({L}) must be at most half the usable sample ({m} observations); "
+                       "use a shorter block or leave it blank for the automatic choice.")
     rng = np.random.default_rng(int(spec.get("seed") or 0))
 
     def derived(b):
@@ -339,12 +342,16 @@ def _cv(draws, lower=True):
     return [float(np.percentile(draws, v)) for v in q]
 
 
-def sim_fadf(T, k, trend, sims, rng, kmax=5):
+def sim_fadf(T, k, trend, sims, rng, kmax=5, p=0, fixed_k=False):
+    """Null distributions of the Fourier ADF tau (at frequency k) and of the F test of the Fourier terms, from random
+    walks, with the same lag order p as the observed regression. When the frequency was chosen by the smallest SSR
+    (fixed_k False) the observed F is the largest F over 1..kmax, so each draw is that maximum as well; with a fixed
+    frequency each draw is the F at k."""
     tau, F = np.empty(sims), np.empty(sims)
     for i in range(sims):
         y = np.cumsum(rng.standard_normal(T))
-        tau[i] = _fadf_reg(y, k, 0, trend)[0]
-        F[i] = max(_fadf_reg(y, kk, 0, trend)[1] for kk in range(1, kmax + 1))
+        tau[i], Fk = _fadf_reg(y, k, p, trend)[:2]
+        F[i] = Fk if fixed_k else max([Fk] + [_fadf_reg(y, kk, p, trend)[1] for kk in range(1, kmax + 1) if kk != k])
     return tau, F
 
 
@@ -372,9 +379,17 @@ def fourier_ur(df, spec):
         k = kk = int_option(spec, "k", 1, 1, 5, "Frequency k")
         p = min(range(0, pmax + 1), key=lambda pp: (lambda r: r[3] * np.log(r[2] / r[3]) + r[4] * np.log(r[3]))(_fadf_reg(x, k, pp, trend, start=pmax)))
     tau, F, ssr, n, m = _fadf_reg(x, k, p, trend)
+    kF = k
+    if kf in (None, "", "auto"):
+        # the null draws are the largest F over k = 1..kmax at lag p, so the observed F is that same statistic,
+        # reported with the frequency that gives it
+        for kj in range(1, kmax + 1):
+            Fj = _fadf_reg(x, kj, p, trend)[1] if kj != k else F
+            if Fj > F:
+                F, kF = Fj, kj
     lags = int(4 * (T / 100) ** 0.25)
     ks, _ = fkpss_stat(x, kk, trend, lags)
-    tau_d, F_d = sim_fadf(T, k, trend, sims, rng, kmax)
+    tau_d, F_d = sim_fadf(T, k, trend, sims, rng, kmax, p=p, fixed_k=kf not in (None, "", "auto"))
     ks_d = sim_fkpss(T, kk, trend, lags, sims, rng)
     cv_t, cv_F, cv_k = _cv(tau_d), _cv(F_d, False), _cv(ks_d, False)
     p_t, p_F, p_k = float(np.mean(tau_d <= tau)), float(np.mean(F_d >= F)), float(np.mean(ks_d >= ks))
@@ -388,7 +403,7 @@ def fourier_ur(df, spec):
     det = "constant and trend" if trend else "constant"
     rows = [["Fourier ADF (Enders-Lee 2012)", "unit root", k, p, f(tau, 4), f(cv_t[0], 3), f(cv_t[1], 3), f(cv_t[2], 3), f(p_t, 4),
              "reject" if tau < cv_t[1] else "do not reject"],
-            ["F test of the Fourier terms (in the Fourier ADF)", "no Fourier terms (linear)", k, p, f(F, 4), f(cv_F[0], 3), f(cv_F[1], 3), f(cv_F[2], 3), f(p_F, 4),
+            ["F test of the Fourier terms (in the Fourier ADF)", "no Fourier terms (linear)", kF, p, f(F, 4), f(cv_F[0], 3), f(cv_F[1], 3), f(cv_F[2], 3), f(p_F, 4),
              "reject" if F > cv_F[1] else "do not reject"],
             ["Fourier KPSS (Becker-Enders-Lee 2006)", "stationary", kk, lags, f(ks, 4), f(cv_k[0], 4), f(cv_k[1], 4), f(cv_k[2], 4), f(p_k, 4),
              "reject" if ks > cv_k[1] else "do not reject"],
@@ -398,8 +413,10 @@ def fourier_ur(df, spec):
              "reject" if kp[0] > kp[3]["5%"] else "do not reject"]]
     tabs = [table(f"Fourier unit-root and stationarity tests: {y} ({det})",
                   ["Test", "H0", "Frequency k", "Lags", "Statistic", "1% cv", "5% cv", "10% cv", "Simulated p", "At 5%"], rows,
-                  f"Critical values and p-values of the Fourier tests are simulated for this sample size and frequency ({sims} replications). "
-                  "The F test uses the largest F over k = 1 to the maximum frequency, as k is chosen by the smallest SSR.")]
+                  f"Critical values and p-values of the Fourier tests are simulated for this sample size, frequency and lag order ({sims} replications). "
+                  + ("The frequency was fixed, so the F test is compared with the F at that frequency."
+                     if kf not in (None, "", "auto") else
+                     "The F test uses the largest F over k = 1 to the maximum frequency, as k is chosen by the smallest SSR."))]
     for nm, st_, pv in (("Fourier ADF", tau, p_t), ("F test (Fourier terms)", F, p_F), ("Fourier KPSS", ks, p_k)):
         test_row(nm, st_, pv)
     # fitted Fourier component of the level (for the chart)
@@ -454,6 +471,9 @@ def fourier_coint(df, spec):
     s0, beta0, ssr0, _, _ = fshin_stat(yv, Xv, 0, trend, q, lags)
     n = len(idx)
     npar = (2 if trend else 1) + 2 + Xv.shape[1] * (2 * q + 2)
+    if n - npar < 10:
+        raise OESError(f"The cointegrating regression has {npar} coefficients but only {n} usable observations; "
+                       "use fewer regressors or fewer leads and lags.")
     Fst = ((ssr0 - ssr1) / 2) / (ssr1 / (n - npar))
     m = Xv.shape[1]
     draws, draws0 = np.empty(sims), np.empty(sims)

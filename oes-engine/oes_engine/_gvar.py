@@ -49,6 +49,9 @@ def build(Xa, W, p=1, q=1, trend=False):
         e = Y - Z @ B
         dof = len(Y) - Z.shape[1]
         s2 = (e * e).sum(0) / dof
+        if np.linalg.matrix_rank(Z) < Z.shape[1]:
+            raise np.linalg.LinAlgError(f"the regressors of country model {i + 1} are collinear (for example a variable that "
+                                        "does not change, or a foreign variable identical to a domestic one)")
         ZZi = np.linalg.inv(Z.T @ Z)
         se = np.sqrt(np.outer(np.diag(ZZi), s2))
         E[:, i * k:(i + 1) * k] = e

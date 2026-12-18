@@ -47,6 +47,12 @@ def sys_gmm(df, spec):
             test_row(f"Hansen J ({dfh} df)", h, ph, "H0: instruments valid; robust to heteroskedasticity; p near 1 hints at too many instruments"),
             test_row(f"Sargan ({dfs} df)", s, ps, "H0: instruments valid; not robust, weakened by many instruments")]
     for label, j_sub, df_sub, p_sub, dj, ddf, pdj in r["diff_hansen"]:
+        if not np.isfinite(dj):
+            kc = len(r["beta"])
+            rows.append([f"Difference-in-Hansen: {label} ({ddf} df)", "not computed", "",
+                         f"without this group only {df_sub + kc} instruments would remain for {kc} coefficients, "
+                         "so the restricted model is not over-identified"])
+            continue
         rows.append(test_row(f"Difference-in-Hansen: {label} ({ddf} df)", dj, pdj, f"H0: this subset is valid; Hansen without it = {f(j_sub, 3)} ({df_sub} df)"))
     est = "two-step with Windmeijer-corrected standard errors" if steps == 2 else "one-step with robust standard errors"
     lr = None
@@ -226,6 +232,7 @@ def gvar(df, spec):
         s = None
     Xa = np.stack([wide[c].to_numpy() for c in v], axis=2)          # T x N x k (columns sorted by unit code)
     periods = d.drop_duplicates("_ti").set_index("_ti").loc[wide.index, time].tolist()
+    X0 = Xa                                                          # levels, kept for the correlation table
     if diff:
         Xa = np.diff(Xa, axis=0)
         periods = periods[1:]
@@ -238,7 +245,7 @@ def gvar(df, spec):
     try:
         g = _gvar.build(Xa, W, p=p, q=q, trend=trend)
     except np.linalg.LinAlgError as e:
-        raise OESError(f"The global VAR could not be solved: {e}")
+        raise OESError(f"The global VAR could not be estimated: {e}")
     # shock
     su = str(spec.get("shock_unit") or names.iloc[0])
     lookup = {str(n): i for i, n in names.items()}
@@ -274,10 +281,10 @@ def gvar(df, spec):
             C = np.corrcoef(A[:, :, j].T)
             out.append((C.sum() - N) / (N * (N - 1)))
         return out
-    lev = avg_corr(Xa)
-    dif = avg_corr(np.diff(Xa, axis=0))
+    lev = avg_corr(X0)
+    dif = avg_corr(np.diff(X0, axis=0))
     res = avg_corr(g["resid"].reshape(-1, N, k))
-    tabs.append(table("Average pairwise cross-section correlations", ["Variable", "Data", "First differences", "VARX* residuals"],
+    tabs.append(table("Average pairwise cross-section correlations", ["Variable", "Levels", "First differences", "VARX* residuals"],
                       [[v[j], f(lev[j], 3), f(dif[j], 3), f(res[j], 3)] for j in range(k)],
                       note="Weak residual correlation after conditioning on the foreign variables is what the GVAR needs: the "
                            "foreign variables should absorb most of the common movement."))
