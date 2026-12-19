@@ -9,7 +9,7 @@ user's computer.
 
 ## Models (198)
 
-87 econometrics models run the full chain a paper reports, with every table labelled by its step: pre-tests, specification, estimation, diagnostics and robustness.
+121 econometrics and causal or machine-learning models run the full chain a paper reports, with every table labelled by its step: pre-tests, specification, estimation, diagnostics and robustness.
 
 ### Econometrics (166)
 
