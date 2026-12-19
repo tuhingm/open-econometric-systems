@@ -22,11 +22,13 @@ from . import wf_nonlin
 from . import wf_upgrade
 from . import wf_upgrade_ts
 from . import wf_upgrade_panel
+from . import ts_connect
 from . import wf_upgrade_causal
 from . import wf_upgrade_micro
 from . import wf_upgrade_bayes
 from . import wf_upgrade_fin
 from . import wf_upgrade_stat
+from . import wf_upgrade_dec
 from . import finance, nonparam, productivity
 from . import stat_registry
 from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
@@ -34,7 +36,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.15.0"
+__version__ = "1.16.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -774,6 +776,14 @@ MODELS += [
     dict(id="connectedness", group="Time series", name="Connectedness and spillovers (Diebold-Yilmaz)", guide="time-series-guide/spillovers.html", fn=ts_extra.connectedness,
          fields=[cols("x", "Variables (two or more)"), TIME, num("horizon", "Forecast horizon", 10), num("maxlag", "Maximum VAR lag (BIC)", 6), num("window", "Rolling window", 120)],
          example=dict(file="time-series-guide/examples/returns.csv", spec=dict(x=["sp500_return", "ip_growth", "d_fedfunds", "d_credit_spread"], time="date", horizon=10, maxlag=6, window=120))),
+    dict(id="tvp_connectedness", group="Time series", name="TVP-VAR connectedness (Antonakakis-Gabauer dynamic spillovers)", guide="time-series-guide/tvp-connectedness.html", fn=ts_connect.tvp_connectedness,
+         fields=[cols("x", "Variables (two or more, stationary)"), TIME, num("horizon", "Forecast horizon", 10), num("lags", "VAR lags (blank = BIC)", ""), num("maxlag", "Maximum lag for BIC", 4),
+                 num("kappa1", "Forgetting factor, coefficients", 0.99), num("kappa2", "Decay factor, covariance", 0.99)],
+         example=dict(file="time-series-guide/examples/returns.csv", spec=dict(x=["sp500_return", "ip_growth", "d_fedfunds", "d_credit_spread"], time="date", horizon=10, maxlag=4))),
+    dict(id="cross_quantilogram", group="Time series", name="Cross-quantilogram (directional tail predictability)", guide="time-series-guide/cross-quantilogram.html", fn=ts_connect.cross_quantilogram,
+         fields=[col("y", "Series to predict"), col("x", "Predicting series"), TIME, txt("quantiles", "Quantiles (same for both series)", "0.05,0.1,0.5,0.9,0.95"),
+                 num("lags", "Number of lags", 10), num("boot", "Bootstrap replications", 200), num("block", "Mean block length (blank = T^(1/3))", ""), num("seed", "Random seed", 0)],
+         example=dict(file="finance-guide/examples/eustock.csv", spec=dict(y="r_ftse", x="r_dax", time="t", lags=10, boot=200, quantiles="0.05,0.1,0.5,0.9,0.95"))),
     dict(id="granger_ty", group="Time series", name="Granger causality in levels (Toda-Yamamoto)", guide="time-series-guide/granger-causality.html", fn=ts_extra.granger_ty,
          fields=[cols("x", "Variables (two or more, in levels)"), TIME, num("dmax", "Extra lags dmax (highest order of integration)", 1), sel("ic", "Lag criterion", [["aic", "AIC"], ["bic", "BIC"], ["hqic", "HQIC"]], "aic"),
                  num("lags", "Lags p (blank = criterion)", ""), num("maxlag", "Maximum lag", 8)],
@@ -990,6 +1000,7 @@ wf_upgrade.CONFIG.update(wf_upgrade_causal.CONFIG)
 wf_upgrade.CONFIG.update(wf_upgrade_micro.CONFIG)
 wf_upgrade.CONFIG.update(wf_upgrade_bayes.CONFIG)
 wf_upgrade.CONFIG.update(wf_upgrade_fin.CONFIG)
+wf_upgrade.CONFIG.update(wf_upgrade_dec.CONFIG)
 for _m in MODELS:                                          # models upgraded to the full paper chain
     if _m["id"] in wf_upgrade.CONFIG:
         _m["fn"] = wf_upgrade.wrap(_m["id"], _m["fn"], wf_upgrade.CONFIG[_m["id"]])
