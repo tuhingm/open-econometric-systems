@@ -268,8 +268,12 @@ def robustness_table(fn, df, spec, base, key, variants, note):
         if r is None:
             rows.append([lab, len(dv)] + [None] * len(cols) + [f"not estimated: {err}"])
             continue
-        kv = dict(key(r, spec))                                  # results named as in the baseline
-        rows.append([lab, r.get("nobs")] + [kv.get(c) for c in cols] + [""])
+        got = key(r, spec)                                       # results named as in the baseline
+        kv = dict(got)
+        vals = [kv.get(c) for c in cols]
+        if all(v is None for v in vals) and len(got) == len(cols):   # labels that carry a variant's own value (a cutoff, an option): match by position
+            vals = [v for _, v in got]
+        rows.append([lab, r.get("nobs")] + vals + [""])
     return table("Robustness of the main results", ["Specification", "Observations"] + cols + ["Note"], rows, note)
 
 
