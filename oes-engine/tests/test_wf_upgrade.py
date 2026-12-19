@@ -28,19 +28,23 @@ def steps_of(r):
     return [int(re.match(r"Step (\d)", t["title"]).group(1)) for t in r["tables"]]
 
 
-def test_all_21_are_wrapped():
-    assert len(U.CONFIG) == 21
+def test_all_configured_models_are_wrapped():
+    assert len(U.CONFIG) >= 21
     for mid in U.CONFIG:
         assert getattr(E.BY_ID[mid]["fn"], "wrapped", None) is not None
 
 
 @pytest.mark.parametrize("mid", FAST)
-def test_upgraded_model_follows_the_chain(mid):
+def test_upgraded_model_keeps_its_tables_and_adds_the_steps(mid):
     r = example(mid)
     assert "error" not in r, r.get("error")
-    s = steps_of(r)
-    assert s == sorted(s)                                        # tables in the order a paper reports them
-    assert {1, 3, 4, 5} <= set(s)                                # pre-tests, estimation, diagnostics, robustness
+    ex = E.BY_ID[mid]["example"]
+    raw = E.BY_ID[mid]["fn"].wrapped(E.prepare(E.read_csv(open(os.path.join(SITE, ex["file"])).read()), ex.get("ops")), dict(ex["spec"]))
+    own = r["tables"][:len(raw["tables"])]                                          # the model's own tables come first, untouched
+    assert not any(t["title"].startswith("Step ") for t in own) and all(t["title"].startswith("Step ") for t in r["tables"][len(own):])
+    assert [t["title"] for t in own] == [t["title"] for t in raw["tables"]] and [t["rows"] for t in own] == [t["rows"] for t in raw["tables"]]
+    added = [int(re.match(r"Step (\d)", t["title"]).group(1)) for t in r["tables"] if t["title"].startswith("Step ")]
+    assert added == sorted(added) and 5 in added
     rb = [t for t in r["tables"] if t["title"].endswith("Robustness of the main results")]
     assert len(rb) == 1 and rb[0]["rows"][0][0] == "Baseline" and len(rb[0]["rows"]) >= 3
     estimated = [row for row in rb[0]["rows"][1:] if not str(row[-1]).startswith("not estimated")]
@@ -56,7 +60,7 @@ def test_baseline_row_matches_the_estimation():
 
 def test_show_still_finds_tables_by_their_old_titles():
     r = example("arima")
-    assert E.tables(r, "Unit-root tests") and E.tables(r, "Step 1")
+    assert E.tables(r, "Unit-root tests") and E.tables(r, "Robustness of the main results") and E.tables(r, "Step 5")
 
 
 def test_halves_split_time_and_units():

@@ -147,11 +147,11 @@ def test_iv_gmm_matches_linearmodels(method, cov):
         wt = dict(weight_type="kernel", kernel="bartlett", bandwidth=4) if cov == "kernel" else dict(weight_type="robust")
         ref = lm.IVGMM(*args, **wt).fit(iter_limit=2, **kw)
     r = example("iv_gmm", method=method, cov=cov)
-    t = next(tb for tb in r["tables"] if tb["title"].startswith("Step 3"))["rows"]      # the estimates (step 3 of the workflow)
+    t = r["tables"][0]["rows"]
     assert [x[1] for x in t] == pytest.approx(list(ref.params.values), abs=1e-4)
     assert [x[2] for x in t] == pytest.approx(list(ref.std_errors.values), abs=1e-4)
     if method == "gmm":
-        j = next(x for x in next(tb for tb in r["tables"] if _st(tb["title"]).startswith("Specification and diagnostic"))["rows"] if x[0].startswith("Hansen"))
+        j = next(x for x in r["tables"][3]["rows"] if x[0].startswith("Hansen"))
         assert j[1] == pytest.approx(ref.j_stat.stat, abs=1e-3)
 
 
@@ -257,7 +257,7 @@ def test_csardl_simulated_long_run():
             y[t] = y[t - 1] - 0.5 * (y[t - 1] - theta * x[t - 1]) + 0.2 * (x[t] - x[t - 1]) + rng.normal(scale=0.3) + f[t]
         rows_ += [dict(u=i, t=t, y=y[t], x=x[t]) for t in range(T)]
     r = E.run("csardl", pd.DataFrame(rows_), dict(y="y", x=["x"], unit="u", time="t", pt=1))
-    lr = rows(next(tb for tb in r["tables"] if tb["title"].startswith("Step 3")))["x"]
+    lr = rows(r["tables"][0])["x"]
     assert abs(lr[1] - theta) < 3 * lr[2] + 0.1
 
 

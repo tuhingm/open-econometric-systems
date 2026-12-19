@@ -273,6 +273,31 @@ def robustness_table(fn, df, spec, base, key, variants, note):
     return table("Robustness of the main results", ["Specification", "Observations"] + cols + ["Note"], rows, note)
 
 
+def _add_only(fn, df, spec, base, cfg):
+    """Keep the model's own tables exactly as they are (titles, positions and numbers) and add the missing steps after
+    them, each labelled with its step: pre-tests, diagnostics and robustness."""
+    import inspect
+    pre, diag = [], []
+    if cfg.get("pre"):
+        try:
+            pre = cfg["pre"](df, spec)
+        except Exception:
+            pre = []
+    if cfg.get("diag"):
+        try:
+            diag = cfg["diag"](df, spec, base)
+        except Exception:
+            diag = []
+    vf = cfg["variants"]
+    variants = vf(df, spec, base) if len(inspect.signature(vf).parameters) > 2 else vf(df, spec)
+    rb = robustness_table(fn, df, spec, base, cfg["key"], variants, cfg.get("note", "Each row re-estimates the model with one change."))
+    out = dict(base)
+    out["tables"] = list(base["tables"]) + [W.step(1, dict(t)) for t in pre] + [W.step(4, dict(t)) for t in diag] + [W.step(5, rb)]
+    out["notes"] = list(base.get("notes", [])) + [
+        "Added for a full paper chain, after the model's own tables (which are unchanged): step 1 pre-tests, step 4 diagnostics and step 5 robustness."]
+    return out
+
+
 def wrap(mid, fn, cfg):
     rules = cfg.get("rules", []) + RULES
 
@@ -280,6 +305,8 @@ def wrap(mid, fn, cfg):
         base = fn(df, spec)
         if not isinstance(base, dict) or base.get("error"):
             return base
+        if cfg.get("add_only"):
+            return _add_only(fn, df, spec, base, cfg)
         tabs = []
         if cfg.get("pre"):
             try:
@@ -494,3 +521,7 @@ CONFIG = {
                    pre=lambda df, s: panel_pretests(df, s, [s["y"]] + _as_list(s.get("x"))),
                    note="Mean-group long-run coefficients and the speed of adjustment under each change. Halves of the time span are too short for unit-by-unit ARDL regressions, so the sample is split by units."),
 }
+
+
+for _cfg in CONFIG.values():                                     # the owner's rule: keep each model's own tables, add the missing steps
+    _cfg["add_only"] = True
