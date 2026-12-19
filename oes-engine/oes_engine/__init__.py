@@ -22,6 +22,7 @@ from . import wf_nonlin
 from . import wf_upgrade
 from . import wf_upgrade_ts
 from . import wf_upgrade_panel
+from . import wf_upgrade_causal
 from . import finance, nonparam, productivity
 from . import stat_registry
 from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
@@ -29,7 +30,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.13.0"
+__version__ = "1.14.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -981,6 +982,7 @@ MODELS += [
 
 wf_upgrade.CONFIG.update(wf_upgrade_ts.CONFIG)
 wf_upgrade.CONFIG.update(wf_upgrade_panel.CONFIG)
+wf_upgrade.CONFIG.update(wf_upgrade_causal.CONFIG)
 for _m in MODELS:                                          # models upgraded to the full paper chain
     if _m["id"] in wf_upgrade.CONFIG:
         _m["fn"] = wf_upgrade.wrap(_m["id"], _m["fn"], wf_upgrade.CONFIG[_m["id"]])
