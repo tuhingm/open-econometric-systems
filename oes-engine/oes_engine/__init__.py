@@ -20,6 +20,7 @@ from . import wf_var
 from . import wf_trend
 from . import wf_nonlin
 from . import wf_upgrade
+from . import wf_upgrade_ts
 from . import finance, nonparam, productivity
 from . import stat_registry
 from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
@@ -27,7 +28,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.11.0"
+__version__ = "1.12.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -977,6 +978,7 @@ MODELS += [
          example=dict(file=NP + "danish.csv", spec=dict(x="claim", threshold=10))),
 ]
 
+wf_upgrade.CONFIG.update(wf_upgrade_ts.CONFIG)
 for _m in MODELS:                                          # models upgraded to the full paper chain
     if _m["id"] in wf_upgrade.CONFIG:
         _m["fn"] = wf_upgrade.wrap(_m["id"], _m["fn"], wf_upgrade.CONFIG[_m["id"]])
