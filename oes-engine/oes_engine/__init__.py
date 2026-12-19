@@ -29,6 +29,8 @@ from . import wf_upgrade_bayes
 from . import wf_upgrade_fin
 from . import wf_upgrade_stat
 from . import wf_upgrade_dec
+from . import ecb_methods
+from . import wf_upgrade_ecb
 from . import finance, nonparam, productivity
 from . import stat_registry
 from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
@@ -36,7 +38,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.16.0"
+__version__ = "1.17.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -603,6 +605,16 @@ MODELS += [
     dict(id="weakiv", group="Causal inference", name="Weak-instrument-robust IV inference (AR, LM, CLR, LIML)", guide="causal-inference-guide/weak-iv.html", fn=causal_extra.weakiv,
          fields=[col("outcome", "Outcome"), col("treat", "Endogenous regressor"), cols("instruments", "Instruments"), cols("controls", "Controls", required=False), num("level", "Confidence level", 0.95), num("sims", "Simulation draws for the CLR test", 1000), num("seed", "Random seed", 0)],
          example=dict(file=CI + "card_full.csv", spec=dict(outcome="lwage", treat="educ", instruments=["nearc4", "nearc2"], controls=["exper", "expersq", "black", "smsa", "south"]))),
+    dict(id="bayes_iv", group="Causal inference", name="Bayesian IV with a flat prior on instrument strength (Giannone-Lenza-Primiceri)", guide="causal-inference-guide/bayesian-iv.html", fn=ecb_methods.bayes_iv,
+         fields=[col("outcome", "Outcome"), col("treat", "Endogenous regressor"), cols("instruments", "Instruments"), cols("controls", "Controls", required=False), col("time", "Time column (time-series data, optional)", required=False),
+                 num("draws", "Posterior draws", 10000), num("burn", "Burn-in draws", 2000), num("level", "Credible level", 0.95), num("seed", "Random seed", 0)],
+         example=dict(file=CI + "euler.csv", spec=dict(outcome="cons_growth", treat="real_rate", instruments=["inflation_l2", "cons_growth_l2", "income_growth_l2"], time="date"))),
+    dict(id="bayes_scm", group="Causal inference", name="Bayesian synthetic control (spike-and-slab donor selection)", guide="causal-inference-guide/bayesian-synthetic-control.html", fn=ecb_methods.bayes_scm,
+         fields=[col("outcome", "Outcome"), col("treat", "Treatment indicator (0/1)"), col("unit", "Unit identifier"), col("time", "Time variable"), txt("treated_unit", "Treated unit to show (blank = all, up to 5)", ""),
+                 num("prior_r2", "Prior R-squared", 0.85), num("prior_df", "Prior sample size for the noise variance", 10), num("incl_prob", "Prior inclusion probability of each donor", 0.5),
+                 num("g", "g-prior scale (blank = number of pre-treatment periods)", ""), sel("placebos", "Placebo-in-space tests", [["yes", "Yes"], ["no", "No"]], "yes"),
+                 num("draws", "Posterior draws", 3000), num("burn", "Burn-in sweeps", 500), num("level", "Credible level", 0.90), num("seed", "Random seed", 0)],
+         example=dict(file=CI + "prop99.csv", spec=dict(outcome="packs", treat="prop99", unit="state", time="year"))),
     dict(id="experiment", group="Causal inference", name="Randomised experiments: balance, adjustment, randomisation inference, power", guide="causal-inference-guide/experiments.html", fn=causal_extra.experiment,
          fields=[col("outcome", "Outcome"), col("treat", "Treatment (0/1)"), cols("covariates", "Pre-treatment covariates", required=False), num("draws", "Randomisation draws", 2000), num("seed", "Random seed", 0)],
          example=dict(file=CI + "nsw_experiment.csv", spec=dict(outcome="re78", treat="train", covariates=["age", "educ", "black", "hisp", "married", "nodegree", "re74", "re75"], draws=2000))),
@@ -784,6 +796,12 @@ MODELS += [
          fields=[col("y", "Series to predict"), col("x", "Predicting series"), TIME, txt("quantiles", "Quantiles (same for both series)", "0.05,0.1,0.5,0.9,0.95"),
                  num("lags", "Number of lags", 10), num("boot", "Bootstrap replications", 200), num("block", "Mean block length (blank = T^(1/3))", ""), num("seed", "Random seed", 0)],
          example=dict(file="finance-guide/examples/eustock.csv", spec=dict(y="r_ftse", x="r_dax", time="t", lags=10, boot=200, quantiles="0.05,0.1,0.5,0.9,0.95"))),
+    dict(id="tvar_copula", group="Time series", name="Threshold VAR with an endogenous threshold (copula control function)", guide="time-series-guide/tvar-endogenous-threshold.html", fn=ecb_methods.tvar_copula,
+         fields=[cols("vars", "VAR variables (two or more)"), col("threshold_var", "Threshold variable (current value, outside the VAR)"), TIME, num("lags", "VAR lags (blank = AIC)", ""), num("maxlag", "Maximum lag for AIC", 4),
+                 sel("control", "Control function", [["gaussian", "Gaussian copula"], ["hermite", "Gaussian copula + Hermite term"], ["none", "None (exogenous threshold)"]], "gaussian"),
+                 num("trim", "Trimming share", 0.10), num("grid", "Threshold grid points", 60), num("boot", "Bootstrap replications", 199), num("block", "Block length (blank = T^(1/3))", ""),
+                 num("horizon", "IRF horizon", 20), num("level", "Confidence level for the threshold", 0.90), num("seed", "Random seed", 0)],
+         example=dict(file="time-series-guide/examples/taylor.csv", spec=dict(vars=["inflation", "fedfunds"], threshold_var="output_gap", time="date", maxlag=4, boot=199))),
     dict(id="granger_ty", group="Time series", name="Granger causality in levels (Toda-Yamamoto)", guide="time-series-guide/granger-causality.html", fn=ts_extra.granger_ty,
          fields=[cols("x", "Variables (two or more, in levels)"), TIME, num("dmax", "Extra lags dmax (highest order of integration)", 1), sel("ic", "Lag criterion", [["aic", "AIC"], ["bic", "BIC"], ["hqic", "HQIC"]], "aic"),
                  num("lags", "Lags p (blank = criterion)", ""), num("maxlag", "Maximum lag", 8)],
@@ -1001,6 +1019,7 @@ wf_upgrade.CONFIG.update(wf_upgrade_micro.CONFIG)
 wf_upgrade.CONFIG.update(wf_upgrade_bayes.CONFIG)
 wf_upgrade.CONFIG.update(wf_upgrade_fin.CONFIG)
 wf_upgrade.CONFIG.update(wf_upgrade_dec.CONFIG)
+wf_upgrade.CONFIG.update(wf_upgrade_ecb.CONFIG)
 for _m in MODELS:                                          # models upgraded to the full paper chain
     if _m["id"] in wf_upgrade.CONFIG:
         _m["fn"] = wf_upgrade.wrap(_m["id"], _m["fn"], wf_upgrade.CONFIG[_m["id"]])
