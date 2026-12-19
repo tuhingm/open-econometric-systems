@@ -26,6 +26,21 @@ def _frame_keep_na(df, spec, cols):
     return out, d[tcol].astype(str).tolist()
 
 
+def _monthly_complete(d, labels):
+    """Put monthly data on a complete calendar: months absent from the file become rows of missing values, so that
+    row positions are months (the MIDAS lags and the factor model's aggregation count months by position)."""
+    idx = _monthly_index(labels)
+    if idx.has_duplicates:
+        raise OESError("The time column has repeated months.")
+    full = pd.period_range(idx.min(), idx.max(), freq="M")
+    if len(full) == len(idx):
+        return d, labels
+    out = d.copy()
+    out.index = idx
+    out = out.reindex(full).reset_index(drop=True)
+    return out, [str(p) for p in full]
+
+
 def _monthly_index(labels):
     try:
         return pd.PeriodIndex(pd.to_datetime(pd.Series(labels)), freq="M")
@@ -61,6 +76,7 @@ def dfm_nowcast(df, spec):
     if len(mcols) < 3:
         raise OESError("A dynamic factor nowcast needs at least three monthly indicators.")
     d, labels = _frame_keep_na(df, spec, mcols + [target])
+    d, labels = _monthly_complete(d, labels)
     idx = _monthly_index(labels)
     if len(d) < 120:
         raise OESError("A dynamic factor nowcast needs at least ten years of monthly data.")
@@ -320,6 +336,7 @@ def midas(df, spec):
         raise OESError("The weighting scheme must be expalmon or beta (U-MIDAS and flat weights are reported for comparison).")
     ylags = int_option(spec, "ylags", 1, 0, 4, "Autoregressive lags of the target")
     d, labels = _frame_keep_na(df, spec, [y, x])
+    d, labels = _monthly_complete(d, labels)
     kgrid = [k_ for k_ in (3, 6, 9, 12, 15, 18, 24) if k_ <= int_option(spec, "max_k", 18, 3, 36, "Largest number of monthly lags")]
     tabs, charts = [], []
     # step 1: pre-tests on each frequency
