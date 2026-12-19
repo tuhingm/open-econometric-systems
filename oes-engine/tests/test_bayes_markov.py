@@ -9,12 +9,13 @@ import oes_engine as E
 from oes_engine import bayes as B, markov as M
 
 from test_models import frame, rows
+from oes_engine.wf_upgrade import _strip as _st   # workflow tables carry a step label in front of the title
 
 
 def T(r, prefix):
     """The first result table whose title starts with prefix."""
     assert "error" not in r, r.get("error")
-    return next(t for t in r["tables"] if t["title"].startswith(prefix))
+    return next(t for t in r["tables"] if _st(t["title"]).startswith(prefix))
 
 
 def _sim_var(T=400, A=((0.5, 0.1), (0.0, 0.6)), c=(1.0, -0.5), seed=0, S=None):
@@ -86,7 +87,7 @@ def test_minnesota_posterior_mean_is_the_analytic_formula():
 def test_block_exogeneity_switches_off_feedback(prior):
     d, s = frame("bvar")
     r = E.run("bvar", d, dict(s, prior=prior, block=["log_gdp"], draws=300, burn=200, lags=2))
-    eq = rows(next(t for t in r["tables"] if t["title"] == "Equation: log_gdp"))
+    eq = rows(next(t for t in r["tables"] if _st(t["title"]) == "Equation: log_gdp"))
     for v in ("log_price", "log_m2"):
         assert abs(eq[f"L1.{v}"][1]) < 1e-3
 
@@ -316,7 +317,7 @@ def test_ms_panel_var_recovers_common_regimes():
 
 def test_markov_paper_tables():
     out = E.run("ms_ar", _ex("ms_ar")[0], dict(_ex("ms_ar")[1], reference="nber_recession"))
-    titles = [t["title"] for t in out["tables"]]
+    titles = [_st(t["title"]) for t in out["tables"]]
     for need_ in ("Unit-root tests", "Number of regimes", "Linearity", "Regime classification", "Regime dating", "Residual diagnostics", "Comparison with"):
         assert any(t_.startswith(need_) for t_ in titles), need_
     conc = rows(T(out, "Comparison with"))
@@ -337,7 +338,7 @@ def test_msvar_hessian_standard_errors_match_statsmodels():
 def test_bvar_paper_tables():
     d, s = frame("bvar")
     r = E.run("bvar", d, dict(s, prior="inw", draws=300, burn=200, lags=2))
-    titles = [t["title"] for t in r["tables"]]
+    titles = [_st(t["title"]) for t in r["tables"]]
     for need_ in ("Unit-root tests", "Lag order", "Overall tightness", "MCMC convergence", "Residual diagnostics", "Forecast-error variance",
                   "Out-of-sample forecast", "Prior sensitivity", "Stability"):
         assert any(t_.startswith(need_) for t_ in titles), need_

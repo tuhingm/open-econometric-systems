@@ -7,6 +7,7 @@ import pytest
 
 import oes_engine as E
 from test_models import example, rows
+from oes_engine.wf_upgrade import _strip as _st   # workflow tables carry a step label in front of the title
 
 NEW = ["arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial",
        "blp", "sign_bvar", "hier_panel", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik"]
@@ -14,7 +15,7 @@ NEW = ["arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthre
 
 def T(r, prefix):
     assert "error" not in r, r.get("error")
-    return next(t for t in r["tables"] if t["title"].startswith(prefix))
+    return next(t for t in r["tables"] if _st(t["title"]).startswith(prefix))
 
 
 def S(r, label):

@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from oes_engine import smooth, tar
+from oes_engine.wf_upgrade import _strip as _st   # workflow tables carry a step label in front of the title
 
 
 def setar(T, seed, thr=0.5, jump=1.0):
@@ -15,7 +16,7 @@ def setar(T, seed, thr=0.5, jump=1.0):
 
 
 def table(res, title):
-    return next(t for t in res["tables"] if t["title"].startswith(title))
+    return next(t for t in res["tables"] if _st(t["title"]).startswith(title))
 
 
 def test_scan_matches_brute_force():

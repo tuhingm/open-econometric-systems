@@ -8,6 +8,7 @@ import oes_engine as E
 from oes_engine import _bp_cv
 from oes_engine.breaks import ssr_table, partitions, sup_f
 from test_models import SITE
+from oes_engine.wf_upgrade import _strip as _st   # workflow tables carry a step label in front of the title
 
 
 def _read(rel):
@@ -29,7 +30,7 @@ def test_svar_cholesky_matches_statsmodels():
 def test_svar_long_run_restriction_holds():
     d = _read("time-series-guide/examples/yield.csv")[["date", "gdp_growth", "unemployment"]].dropna()
     out = E.svar.svar(d, dict(vars=["gdp_growth", "unemployment"], time="date", identification="longrun", lags=4, horizon=8, boot=50))
-    lr = [t for t in out["tables"] if t["title"] == "Long-run impact matrix"][0]["rows"]
+    lr = [t for t in out["tables"] if _st(t["title"]) == "Long-run impact matrix"][0]["rows"]
     assert float(lr[0][2]) == pytest.approx(0.0, abs=1e-8)        # shock 2 has no long-run effect on the first variable
     # the long-run response of the first variable to shock 1 equals the sum of its responses in a stationary VAR
     assert abs(float(lr[0][1])) > 0.1
@@ -48,7 +49,7 @@ def test_svar_proxy_recovers_the_true_impact():
     z = e[:, 0] + 0.5 * rng.standard_normal(T)
     d = pd.DataFrame(Y, columns=["a", "b", "c"]); d["z"] = z
     out = E.svar.svar(d, dict(vars=["a", "b", "c"], shock="a", identification="proxy", instrument=["z"], lags=1, horizon=4, boot=60))
-    imp = {r[0]: float(r[1]) for r in [t for t in out["tables"] if t["title"].startswith("Impact")][0]["rows"]}
+    imp = {r[0]: float(r[1]) for r in [t for t in out["tables"] if _st(t["title"]).startswith("Impact")][0]["rows"]}
     assert imp["a"] == pytest.approx(1.0) and imp["b"] == pytest.approx(0.6, abs=0.12) and imp["c"] == pytest.approx(-0.4, abs=0.12)
     F = [s["value"] for s in out["summary"] if s["label"] == "First-stage F"][0]
     assert F > 100
@@ -79,7 +80,7 @@ def test_breaks_finds_two_mean_shifts():
     out = E.breaks.breaks(d, dict(y="y", time="t"))
     s = {x["label"]: x["value"] for x in out["summary"]}
     assert s["Breaks selected"] == 2
-    dates = [int(r[1]) for r in [t for t in out["tables"] if t["title"] == "Estimated break dates"][0]["rows"]]
+    dates = [int(r[1]) for r in [t for t in out["tables"] if _st(t["title"]) == "Estimated break dates"][0]["rows"]]
     assert abs(dates[0] - 100) <= 6 and abs(dates[1] - 220) <= 6
 
 
@@ -114,7 +115,7 @@ def test_pthresh_finds_the_threshold():
     out = E.pthreshold.pthresh(d, dict(y="y", x=["x"], threshold="q", unit="i", time="t", boot=100, grid=60))
     s = {x["label"]: x["value"] for x in out["summary"]}
     assert s["Thresholds found"] >= 1 and abs(s["Threshold estimate"] - 0.5) < 0.15
-    coefs = [r for r in [t for t in out["tables"] if t["title"].startswith("Coefficients")][0]["rows"]]
+    coefs = [r for r in [t for t in out["tables"] if _st(t["title"]).startswith("Coefficients")][0]["rows"]]
     assert coefs[0][1] == pytest.approx(0.3, abs=0.15) and coefs[1][1] == pytest.approx(1.2, abs=0.15)
 
 
@@ -122,7 +123,7 @@ def test_pthresh_does_not_reject_linear_panel():
     rng = np.random.default_rng(8)
     d = _panel(rng, b=(0.8, 0.8))
     out = E.pthreshold.pthresh(d, dict(y="y", x=["x"], threshold="q", unit="i", time="t", boot=100, grid=60))
-    p1 = float([t for t in out["tables"] if t["title"].startswith("Tests")][0]["rows"][0][2])
+    p1 = float([t for t in out["tables"] if _st(t["title"]).startswith("Tests")][0]["rows"][0][2])
     assert p1 > 0.05
 
 
@@ -133,7 +134,7 @@ def test_pthresh_single_regime_equals_fixed_effects():
     ref = fe(d, dict(y="y", x=["x"], unit="i", time="t", effects="unit"))
     b_ref = float(ref["tables"][0]["rows"][0][1])
     out = E.pthreshold.pthresh(d, dict(y="y", x=["x"], threshold="q", unit="i", time="t", boot=50, grid=40))
-    coefs = [t for t in out["tables"] if t["title"].startswith("Coefficients")][0]["rows"]
+    coefs = [t for t in out["tables"] if _st(t["title"]).startswith("Coefficients")][0]["rows"]
     assert coefs[0][1] == pytest.approx(b_ref, abs=0.2) and coefs[1][1] == pytest.approx(b_ref, abs=0.2)
 
 
