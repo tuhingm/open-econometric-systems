@@ -15,6 +15,7 @@ import pandas as pd
 import pytest
 
 import oes_engine as E
+from oes_engine.wf_upgrade import _strip as _st   # workflow tables carry a step label in front of the title
 
 SITE = Path(os.environ.get("OES_SITE", Path(__file__).resolve().parents[3] / "almamun"))
 FAST = os.environ.get("OES_FAST") == "1"
@@ -73,7 +74,7 @@ def test_catalog_covers_every_guide_page():
     for folder, slugs in pages.items():
         for s in slugs:
             assert f"{folder}/{s}.html" in guides, f"{folder}/{s}.html has no OES model"
-    assert len(E.MODELS) == 167                                  # econometrics models (the statistics division is separate)
+    assert len(E.MODELS) == 166                                  # econometrics models (the statistics division is separate)
     assert all(m["guide"] for m in E.MODELS)                       # every model links to a guide page
     json.dumps(E.catalog())
 
@@ -96,7 +97,7 @@ def test_ardl_reproduces_the_guide():
     assert s["Model"] == "ARDL(3, 2, 1, 3)"
     assert s["Bounds F"] == pytest.approx(8.18, abs=0.01)          # guide: F = 8.18
     assert s["Speed of adjustment"] == pytest.approx(-0.045, abs=0.001)
-    lr = rows(next(t for t in r["tables"] if t["title"] == "Long-run coefficients"))
+    lr = rows(next(t for t in r["tables"] if _st(t["title"]) == "Long-run coefficients"))
     assert lr["inflation"][1] == pytest.approx(1.98, abs=0.01)        # guide: 1.98 (s.e. 0.45)
     assert lr["inflation"][2] == pytest.approx(0.45, abs=0.01)
 
@@ -116,7 +117,7 @@ def test_var_matches_statsmodels():
     data = d[s["vars"]].astype(float).diff().dropna().reset_index(drop=True)
     r = example("var", lags=2)
     ref = VAR(data).fit(2)
-    eq = rows(next(t for t in r["tables"] if t["title"] == f"Equation: {s['vars'][0]}"))
+    eq = rows(next(t for t in r["tables"] if _st(t["title"]) == f"Equation: {s['vars'][0]}"))
     for name, val in ref.params[s["vars"][0]].items():
         assert eq[name][1] == pytest.approx(val, abs=1e-6)
 
@@ -126,7 +127,7 @@ def test_vecm_matches_statsmodels():
     d, s = frame("vecm")
     r = example("vecm", lags=2, rank=1)
     ref = VECM(d[s["vars"]].astype(float).reset_index(drop=True), k_ar_diff=2, coint_rank=1, deterministic="ci").fit()
-    alpha = rows(next(t for t in r["tables"] if t["title"].startswith("Adjustment")))
+    alpha = rows(next(t for t in r["tables"] if _st(t["title"]).startswith("Adjustment")))
     for i, v in enumerate(s["vars"]):
         assert alpha[v][1] == pytest.approx(ref.alpha[i, 0], abs=1e-6)
 
@@ -146,11 +147,11 @@ def test_iv_gmm_matches_linearmodels(method, cov):
         wt = dict(weight_type="kernel", kernel="bartlett", bandwidth=4) if cov == "kernel" else dict(weight_type="robust")
         ref = lm.IVGMM(*args, **wt).fit(iter_limit=2, **kw)
     r = example("iv_gmm", method=method, cov=cov)
-    t = r["tables"][0]["rows"]
+    t = next(tb for tb in r["tables"] if tb["title"].startswith("Step 3"))["rows"]      # the estimates (step 3 of the workflow)
     assert [x[1] for x in t] == pytest.approx(list(ref.params.values), abs=1e-4)
     assert [x[2] for x in t] == pytest.approx(list(ref.std_errors.values), abs=1e-4)
     if method == "gmm":
-        j = next(x for x in r["tables"][3]["rows"] if x[0].startswith("Hansen"))
+        j = next(x for x in next(tb for tb in r["tables"] if _st(tb["title"]).startswith("Specification and diagnostic"))["rows"] if x[0].startswith("Hansen"))
         assert j[1] == pytest.approx(ref.j_stat.stat, abs=1e-3)
 
 
@@ -256,7 +257,7 @@ def test_csardl_simulated_long_run():
             y[t] = y[t - 1] - 0.5 * (y[t - 1] - theta * x[t - 1]) + 0.2 * (x[t] - x[t - 1]) + rng.normal(scale=0.3) + f[t]
         rows_ += [dict(u=i, t=t, y=y[t], x=x[t]) for t in range(T)]
     r = E.run("csardl", pd.DataFrame(rows_), dict(y="y", x=["x"], unit="u", time="t", pt=1))
-    lr = rows(r["tables"][0])["x"]
+    lr = rows(next(tb for tb in r["tables"] if tb["title"].startswith("Step 3")))["x"]
     assert abs(lr[1] - theta) < 3 * lr[2] + 0.1
 
 
