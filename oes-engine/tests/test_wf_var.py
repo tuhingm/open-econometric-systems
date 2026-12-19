@@ -107,8 +107,6 @@ def test_maxshare_example_runs():
 
 # ------------------------------------------------------------------------------------------------ LP-IV and smooth LP
 def test_lp_path_matches_the_lp_module():
-    df = pd.read_csv(E.__file__.rsplit("/oes_engine", 1)[0] + "/../../almamun/time-series-guide/examples/monetary_proxy.csv") \
-        if False else None
     from test_models import frame
     d0, spec = frame("lp_iv")
     from oes_engine.timeseries import _series_frame
@@ -174,7 +172,9 @@ def test_qvar_example_runs():
     t = next(t for t in r["tables"] if "by quantile" in t["title"])
     for row in t["rows"]:
         if row[3] is not None:
-            assert float(row[3]) <= float(row[2]) <= float(row[4]) + 1e-9 or row[1] > 0
+            assert float(row[3]) <= float(row[4])                      # band is ordered
+            if row[1] == 0:
+                assert float(row[3]) - 1e-9 <= float(row[2]) <= float(row[4]) + 1e-9   # impact estimate inside its band
 
 
 # ------------------------------------------------------------------------------------------------ asymmetric causality
@@ -240,3 +240,23 @@ def test_forward_sequence_ends_at_the_full_sample_wald():
 def test_freq_example_runs():
     r = example("freq_causality")
     assert sum(1 for c in r["charts"] if "Time-varying" in c["title"]) == 6
+
+
+def test_recursive_var_traces_the_shock_after_contemporaneous_controls():
+    rng = np.random.default_rng(11)
+    T = 600
+    e = rng.standard_normal((T, 3))
+    Y = np.zeros((T, 3))
+    for t in range(1, T):
+        Y[t] = 0.4 * Y[t - 1] + e[t] @ np.array([[1.0, 0.5, 0.2], [0.0, 1.0, 0.6], [0.0, 0.0, 1.0]])
+    d = pd.DataFrame(Y, columns=["c", "s", "y"])
+    r = V._var_internal(d, ["c", "s", "y"], "s", 1, 6, "c", shock_var="s")
+    assert abs(r[0]) < 1e-12                                            # the control ordered first does not move on impact
+    rs = V._var_internal(d, ["c", "s", "y"], "s", 1, 6, "s", shock_var="s")
+    assert abs(rs[0] - 1) < 1e-12                                       # scaled so the shock variable moves one unit
+
+
+def test_descriptives_handles_an_empty_column():
+    d = pd.DataFrame({"a": [1.0, 2.0, 3.0], "b": [np.nan] * 3})
+    t = W.descriptives(d, ["a", "b"])
+    assert t["rows"][1][1] == 0 and t["rows"][1][2] is None

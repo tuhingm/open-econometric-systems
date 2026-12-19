@@ -639,15 +639,16 @@ def smooth_lp(d, y, shock, inst, contemp, controls, p, H, kind, lams=None, folds
     return beta, se, lams, np.array(cv), lam
 
 
-def _var_internal(d, order, scale_var, p, H, resp):
-    """Recursive VAR on the given order; response of resp to the first variable's shock, scaled so scale_var moves
-    one unit on impact (an internal-instrument VAR when the first variable is the instrument; Plagborg-Moller and Wolf 2021)."""
+def _var_internal(d, order, scale_var, p, H, resp, shock_var=None):
+    """Recursive VAR on the given order; response of resp to the shock of shock_var (default: the first variable),
+    scaled so scale_var moves one unit on impact (an internal-instrument VAR when the first variable is the instrument;
+    Plagborg-Moller and Wolf 2021). Variables ordered before shock_var do not respond to it on impact."""
     Y = d[order].dropna().to_numpy(float)
     _, A, U, X = W.var_fit(Y, p)
     Sg = U.T @ U / (len(U) - X.shape[1])
     C = np.linalg.cholesky(Sg)
     Psi = W.ma_coefs(A, H)
-    r = Psi @ C[:, 0]
+    r = Psi @ C[:, order.index(shock_var) if shock_var is not None else 0]
     j, i = order.index(scale_var), order.index(resp)
     return r[:, i] / r[0, j]
 
@@ -748,7 +749,7 @@ def lp_iv(df, spec):
             vr = _var_internal(d, order, shock, pv, Hc, y)
             rob.append(_r(f"VAR, internal instrument ordered first ({pv} lags)", vr))
         else:
-            vr = _var_internal(d, [shock] + [v for v in order if v != shock] if not contemp else order, shock, pv, Hc, y)
+            vr = _var_internal(d, order, shock, pv, Hc, y, shock_var=shock)     # contemporaneous controls ordered before the shock
             rob.append(_r(f"Recursive VAR ({pv} lags)", vr))
         charts.append(chart(f"Local projection and VAR: response of {y}", list(range(Hc + 1)), [("LP", bb), ("smooth LP", sb), ("VAR", vr[:Hc + 1])], "horizon", y))
     except (np.linalg.LinAlgError, ValueError):
@@ -906,7 +907,7 @@ def qvar(df, spec):
     # Koenker-Bassett: does the shock's effect differ across quantiles?
     yj, Xj = _qvar_design(Y, p, ir, True)
     ktaus = taus if len(taus) >= 2 else [0.1, 0.5, 0.9]
-    jcol = (1 + s) if s < ir else (1 + ir + (0 * n) + s)   # lag-1 coefficient of the shock if it is ordered after the response
+    jcol = (1 + s) if s < ir else (1 + ir + s)   # lag-1 coefficient of the shock if it is ordered after the response
     lab = f"{shock} at t" if s < ir else f"{shock} at t-1"
     Wd, pw, bs = kb_slope_test(yj, Xj, ktaus, jcol)
     kb_rows = [test_row(f"Koenker-Bassett: coefficient on {lab} equal across quantiles", Wd, pw, f"chi2({len(ktaus) - 1}); quantiles {', '.join(map(str, ktaus))}", dist="chi2", df=len(ktaus) - 1)]

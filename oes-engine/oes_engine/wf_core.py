@@ -22,8 +22,11 @@ def descriptives(d, names, labels=None):
     for v in names:
         x = d[v].to_numpy(float)
         x = x[~np.isnan(x)]
-        rows.append([v, len(x), f(x.mean(), 4), f(x.std(ddof=1), 4), f(x.min(), 4), f(x.max(), 4),
-                     f(stats.skew(x), 3), f(stats.kurtosis(x, fisher=False), 3)])
+        if len(x) == 0:
+            rows.append([v, 0, None, None, None, None, None, None])
+            continue
+        rows.append([v, len(x), f(x.mean(), 4), f(x.std(ddof=1), 4) if len(x) > 1 else None, f(x.min(), 4), f(x.max(), 4),
+                     f(stats.skew(x), 3) if len(x) > 2 else None, f(stats.kurtosis(x, fisher=False), 3) if len(x) > 3 else None])
     note = f"Sample {labels[0]} to {labels[-1]}." if labels else None
     return table("Descriptive statistics", ["Variable", "Obs.", "Mean", "Std. dev.", "Min", "Max", "Skewness", "Kurtosis"], rows, note)
 
@@ -81,8 +84,9 @@ def var_lag_table(Y, maxl, ic="aic", note=None):
     rows = [[lag] + [f(so.ics[c][lag], 4) for c in ("aic", "bic", "hqic", "fpe")] for lag in range(len(so.ics["aic"]))]
     p = max(1, int(getattr(so, ic)))
     ch = {c: int(getattr(so, c)) for c in ("aic", "bic", "hqic", "fpe")}
+    raised = f" {ic.upper()} chooses 0 lags; the workflow uses at least 1." if ch.get(ic, p) == 0 else ""
     tab = table("Lag-order selection", ["Lags", "AIC", "BIC", "HQIC", "FPE"], rows,
-                f"Common sample, up to {maxl} lags. Chosen: AIC {ch['aic']}, BIC {ch['bic']}, HQIC {ch['hqic']}, FPE {ch['fpe']}." + (" " + note if note else ""))
+                f"Common sample, up to {maxl} lags. Chosen: AIC {ch['aic']}, BIC {ch['bic']}, HQIC {ch['hqic']}, FPE {ch['fpe']}." + raised + (" " + note if note else ""))
     return tab, p, ch
 
 
@@ -138,8 +142,8 @@ def stability_row(A):
 
 
 def cusum(e, X):
-    """Recursive-residual CUSUM test (Brown, Durbin and Evans 1975). Returns the statistic (max of the scaled path
-    relative to the 5% boundary), whether it crosses, and the path for a chart."""
+    """Recursive-residual CUSUM test (Brown, Durbin and Evans 1975). Returns the scaled CUSUM path, the upper 5%
+    boundary at each point (the lower one is its negative) and whether the path crosses the boundary."""
     from statsmodels.stats.diagnostic import recursive_olsresiduals
     import statsmodels.api as sm
     res = sm.OLS(e, X).fit()
