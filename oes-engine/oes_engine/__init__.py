@@ -18,6 +18,7 @@ from . import panel_extra, ml_extra
 from . import panel_more, ts_more
 from . import wf_var
 from . import wf_trend
+from . import wf_nonlin
 from . import finance, nonparam, productivity
 from . import stat_registry
 from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
@@ -25,7 +26,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.9.0"
+__version__ = "1.10.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -726,6 +727,29 @@ MODELS += [
                  num("regimes", "Regimes", 2), num("order", "AR order of the factor", 2)],
          example=dict(file=TS + "coincident_us.csv", spec=dict(vars=["gdp_growth", "cons_growth", "inv_growth", "income_growth"], reference="nber_recession", time="date",
                                                                regimes=2, order=2))),
+    dict(id="kss_ur", group="Time series", name="Nonlinear unit-root workflow (KSS and Fourier KSS)", guide="time-series-guide/kss.html", fn=wf_nonlin.kss_ur,
+         fields=[col("y", "Series"), TIME, sel("deterministic", "Deterministic terms", [["demeaned", "Demeaned"], ["detrended", "Detrended"], ["raw", "None"]], "demeaned"),
+                 num("max_lags", "Maximum lag", 12), sel("ic", "Lag selection", [["bic", "BIC"], ["aic", "AIC"]], "bic"), num("kmax", "Largest Fourier frequency", 3),
+                 num("sims", "Simulations for p-values", 1000), num("seed", "Random seed", 2024)],
+         example=dict(file=TS + "real_rate.csv", spec=dict(y="real_rate", time="date", deterministic="demeaned", max_lags=12, ic="bic", kmax=3, sims=1000))),
+    dict(id="tar_coint", group="Time series", name="Threshold cointegration workflow (Enders-Siklos, Hansen-Seo)", guide="time-series-guide/threshold-cointegration.html", fn=wf_nonlin.tar_coint,
+         fields=[col("y", "Dependent variable"), col("x", "Cointegrating partner"), TIME, num("lags", "Lags of the differences", 2), num("trim", "Trimming", 0.10),
+                 num("boot", "Bootstrap replications (SupLM)", 200), num("sims", "Simulations (Enders-Siklos)", 500), num("seed", "Random seed", 7)],
+         example=dict(file=TS + "irates.csv", spec=dict(y="r120", x="r12", time="month", lags=2, trim=0.10, boot=200, sims=500))),
+    dict(id="ardl_boot", group="Time series", name="Bootstrap ARDL bounds test and dynamic simulation workflow", guide="time-series-guide/bootstrap-ardl.html", fn=wf_nonlin.ardl_boot,
+         fields=[col("y", "Dependent variable"), cols("x", "Regressors"), TIME, num("max_lags", "Maximum lag of the dependent variable", 4), num("max_order", "Maximum lag of the regressors", 4),
+                 sel("ic", "Lag selection", [["bic", "BIC"], ["aic", "AIC"]], "bic"), sel("trend", "Linear trend", [["no", "No"], ["yes", "Yes"]], "no"),
+                 num("boot", "Bootstrap replications", 499), col("shock", "Regressor to shock (blank = the first)", required=False), num("size", "Size of the change (blank = one s.d. of its change)", ""),
+                 num("horizon", "Simulation horizon", 40), num("seed", "Random seed", 11)],
+         example=dict(file=TS + "dividends_earnings.csv", spec=dict(y="log_real_dividend", x=["log_real_earnings"], time="year", max_lags=4, max_order=4, ic="bic", boot=499, horizon=40))),
+    dict(id="panel_nardl", group="Panel data", name="Panel NARDL workflow (asymmetric pooled mean group)", guide="panel-data-guide/panel-nardl.html", fn=wf_nonlin.panel_nardl,
+         fields=[col("y", "Dependent variable"), col("x", "Asymmetric regressor"), cols("controls", "Symmetric controls", required=False), UNIT, PTIME,
+                 num("horizon", "Multiplier horizon", 10)],
+         example=dict(file=PD + "gasoline.csv", spec=dict(y="lgaspcar", x="lrpmg", controls=["lincomep", "lcarpcap"], unit="country", time="year", horizon=10))),
+    dict(id="pstr", group="Panel data", name="Panel smooth transition regression workflow (PSTR)", guide="panel-data-guide/pstr.html", fn=wf_nonlin.pstr,
+         fields=[col("y", "Dependent variable"), cols("x", "Regressors"), col("transition", "Transition variable"), cols("alt_transition", "Other candidate transition variables", required=False),
+                 UNIT, PTIME],
+         example=dict(file=PD + "produc.csv", spec=dict(y="log_gsp", x=["log_pcap", "log_pc", "log_emp"], transition="unemp", alt_transition=["log_pcap"], unit="state", time="year"))),
     dict(id="wavelet", group="Time series", name="Wavelet coherence", guide="time-series-guide/wavelet.html", fn=ts_extra.wavelet,
          fields=[col("x", "First series"), col("y", "Second series"), TIME, num("pmin", "Shortest period", 16), num("pmax", "Longest period", ""), num("sims", "Simulation replications", 100), num("seed", "Random seed", 0)],
          example=dict(file=OX + "wavelet_us.csv", spec=dict(x="infl", y="m2", time="date", pmin=16, pmax=256, sims=60))),
