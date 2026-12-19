@@ -10,7 +10,9 @@ import pandas as pd
 def tables(result, prefix=""):
     if "error" in result:
         raise ValueError(result["error"])
-    return [t for t in result["tables"] if t["title"].startswith(prefix)]
+    import re
+    strip = re.compile(r"^Step \d+, [^:]+: ")             # workflow tables also match on the title without their step label
+    return [t for t in result["tables"] if t["title"].startswith(prefix) or strip.sub("", t["title"]).startswith(prefix)]
 
 
 def frame(table):
