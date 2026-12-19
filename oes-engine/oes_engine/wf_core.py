@@ -150,7 +150,7 @@ def cusum(e, X):
     rr = recursive_olsresiduals(res, skip=X.shape[1] + 1)
     cs, bound = rr[5], rr[6]
     up = np.asarray(bound[1], float)
-    path = np.asarray(cs, float)
+    path = np.asarray(cs, float)[-len(up):]          # statsmodels returns one more CUSUM point than boundary points
     cross = bool(np.any(np.abs(path) > up))
     return path, up, cross
 
