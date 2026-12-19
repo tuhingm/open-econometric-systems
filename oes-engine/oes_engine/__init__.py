@@ -16,6 +16,7 @@ import pandas as pd
 from . import bayes, bayes_extra, bayes_more, breaks, causal, causal_extra, lp, markov, micro, ml, panel, pthreshold, pvar, smooth, statespace_var, svar, tar, timeseries, ts_extra
 from . import panel_extra, ml_extra
 from . import panel_more, ts_more
+from . import wf_var
 from . import finance, nonparam, productivity
 from . import stat_registry
 from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
@@ -23,7 +24,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.7.0"
+__version__ = "1.8.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -646,6 +647,54 @@ MODELS += [
                  num("leads", "Leads and lags of the differences (DOLS)", 2), num("kmax", "Largest frequency", 3),
                  num("sims", "Simulation replications (critical values)", 1000), num("seed", "Random seed", 0)],
          example=dict(file=TS + "dividends_earnings.csv", spec=dict(y="log_real_dividend", x=["log_real_earnings"], time="year", trend="c", sims=500))),
+    # ------------------------------------------------------------------ macro paper workflows (pre-tests, estimation, diagnostics, robustness)
+    dict(id="proxy_svar", group="Time series", name="Proxy SVAR workflow (external instrument)", guide="time-series-guide/proxy-svar.html", fn=wf_var.proxy_svar,
+         fields=[cols("vars", "VAR variables"), col("shock", "Policy variable the shock moves (blank = the first)", required=False),
+                 col("instrument", "Instrument (external shock series)"), col("alt_instrument", "Second instrument for robustness (optional)", required=False), TIME,
+                 sel("transform", "Transformation", [["levels", "Levels (as given)"], ["diff", "First differences"]], "levels"),
+                 num("lags", "VAR lags (blank = by the criterion)", ""), num("max_lags", "Maximum lag", 12), sel("ic", "Lag selection", [["aic", "AIC"], ["bic", "BIC"], ["hqic", "HQIC"]], "aic"),
+                 num("horizon", "Horizon", 36), num("boot", "Bootstrap replications", 200), sel("level", "Confidence band", [["90", "90%"], ["95", "95%"], ["68", "68%"]], "90"),
+                 num("size", "Shock size (units of the policy variable)", 1)],
+         example=dict(file=TS + "monetary_proxy.csv", spec=dict(vars=["ffr", "log_ip", "log_cpi", "credit_spread"], shock="ffr", instrument="mp_shock", time="date",
+                                                                lags=12, horizon=48, boot=200, level="90"))),
+    dict(id="maxshare_svar", group="Time series", name="Long-run and max-share SVAR workflow (Blanchard-Quah, Uhlig, news shocks)", guide="time-series-guide/max-share-svar.html", fn=wf_var.maxshare_svar,
+         fields=[cols("vars", "VAR variables"), col("target", "Target variable (blank = the first)", required=False), TIME,
+                 sel("identification", "Identification", [["maxshare", "Maximum variance share (Uhlig; Francis et al.)"], ["longrun", "Long-run restriction (Blanchard-Quah)"],
+                                                          ["news", "News shock: max share, no impact effect (Barsky-Sims)"]], "maxshare"),
+                 sel("cumulate", "Target in growth rates: shares of its level", [["yes", "Yes"], ["no", "No"]], "yes"),
+                 num("share_horizon", "Horizon of the maximised share", 40),
+                 sel("transform", "Transformation", [["levels", "Levels (as given)"], ["diff", "First differences"]], "levels"),
+                 num("lags", "VAR lags (blank = by the criterion)", ""), num("max_lags", "Maximum lag", 8), sel("ic", "Lag selection", [["aic", "AIC"], ["bic", "BIC"], ["hqic", "HQIC"]], "aic"),
+                 num("horizon", "Horizon", 40), num("boot", "Bootstrap replications", 200), sel("level", "Confidence band", [["90", "90%"], ["95", "95%"], ["68", "68%"]], "90")],
+         example=dict(file=TS + "us_macro.csv", spec=dict(vars=["gdp_growth", "unemp", "inflation"], target="gdp_growth", identification="maxshare", cumulate="yes",
+                                                          share_horizon=40, time="date", lags=4, horizon=40, boot=200, level="90"))),
+    dict(id="lp_iv", group="Time series", name="LP-IV and smooth local projections workflow", guide="time-series-guide/lp-iv.html", fn=wf_var.lp_iv,
+         fields=[col("y", "Response variable"), col("shock", "Shock or policy variable"), col("instrument", "Instrument (blank = treat the shock as exogenous)", required=False),
+                 cols("contemp", "Contemporaneous controls (ordered before the shock)", required=False), cols("controls", "Lagged controls", required=False), TIME,
+                 num("lags", "Lags", 12), num("horizon", "Horizon", 36),
+                 sel("outcome", "Outcome", [["level", "y(t+h)"], ["diff", "y(t+h) - y(t-1)"], ["cumsum", "Cumulative sum"]], "level"),
+                 num("penalty_order", "Smoothness penalty order (2 = towards a line)", 2), num("max_lags", "Maximum lag (VAR comparison)", 12), sel("ic", "Lag selection", [["aic", "AIC"], ["bic", "BIC"], ["hqic", "HQIC"]], "aic")],
+         example=dict(file=TS + "monetary_proxy.csv", spec=dict(y="log_cpi", shock="ffr", instrument="mp_shock", controls=["log_ip", "credit_spread"], time="date",
+                                                                lags=12, horizon=36))),
+    dict(id="qvar", group="Time series", name="Quantile VAR and quantile local projections workflow", guide="time-series-guide/quantile-var.html", fn=wf_var.qvar,
+         fields=[cols("vars", "Variables (in the recursive order)"), col("shock", "Shock variable (blank = the first)", required=False),
+                 col("response", "Response variable (blank = the last)", required=False), TIME, txt("quantiles", "Quantiles", "0.1, 0.5, 0.9"),
+                 num("lags", "Lags", 2), num("horizon", "Horizon", 12), num("boot", "Bootstrap replications (0 = none)", 100), num("max_lags", "Maximum lag", 8),
+                 sel("ic", "Lag selection", [["bic", "BIC"], ["aic", "AIC"], ["hqic", "HQIC"]], "bic")],
+         example=dict(file=TS + "growth_risk.csv", spec=dict(vars=["spread", "growth"], shock="spread", response="growth", time="date", quantiles="0.1, 0.5, 0.9",
+                                                             lags=2, horizon=12, boot=100))),
+    dict(id="asym_causality", group="Time series", name="Asymmetric causality workflow (Hatemi-J)", guide="time-series-guide/asymmetric-causality.html", fn=wf_var.asym_causality,
+         fields=[col("y", "Effect variable"), col("x", "Causing variable"), TIME, num("max_lags", "Maximum lag", 8),
+                 sel("ic", "Lag selection", [["hjc", "HJC (Hatemi-J)"], ["aic", "AIC"], ["bic", "BIC"]], "hjc"),
+                 num("dmax", "Extra lags dmax (blank = from the unit-root tests)", ""), num("boot", "Bootstrap replications", 300)],
+         example=dict(file=TS + "passthrough.csv", spec=dict(y="baa_yield", x="fedfunds", time="date", max_lags=12, boot=300))),
+    dict(id="freq_causality", group="Time series", name="Frequency-domain and time-varying Granger causality workflow", guide="time-series-guide/frequency-causality.html", fn=wf_var.freq_causality,
+         fields=[col("y", "Effect variable"), col("x", "Causing variable"), TIME,
+                 sel("transform", "Transformation", [["auto", "Difference the I(1) series"], ["levels", "Levels"], ["diff", "First differences"]], "auto"),
+                 num("lags", "Lags (blank = by the criterion)", ""), num("max_lags", "Maximum lag", 8), sel("ic", "Lag selection", [["aic", "AIC"], ["bic", "BIC"], ["hqic", "HQIC"]], "aic"),
+                 sel("augment", "Lag-augmented time-varying tests", [["yes", "Yes (one extra lag)"], ["no", "No"]], "yes"),
+                 num("window", "Minimum window (blank = 20% of the sample)", ""), num("sims", "Simulations for critical values", 500)],
+         example=dict(file=TS + "growth_risk.csv", spec=dict(y="growth", x="term", time="date", max_lags=8))),
     dict(id="wavelet", group="Time series", name="Wavelet coherence", guide="time-series-guide/wavelet.html", fn=ts_extra.wavelet,
          fields=[col("x", "First series"), col("y", "Second series"), TIME, num("pmin", "Shortest period", 16), num("pmax", "Longest period", ""), num("sims", "Simulation replications", 100), num("seed", "Random seed", 0)],
          example=dict(file=OX + "wavelet_us.csv", spec=dict(x="infl", y="m2", time="date", pmin=16, pmax=256, sims=60))),
