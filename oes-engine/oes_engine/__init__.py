@@ -23,6 +23,10 @@ from . import wf_upgrade
 from . import wf_upgrade_ts
 from . import wf_upgrade_panel
 from . import wf_upgrade_causal
+from . import wf_upgrade_micro
+from . import wf_upgrade_bayes
+from . import wf_upgrade_fin
+from . import wf_upgrade_stat
 from . import finance, nonparam, productivity
 from . import stat_registry
 from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
@@ -30,7 +34,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.14.0"
+__version__ = "1.15.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -983,11 +987,17 @@ MODELS += [
 wf_upgrade.CONFIG.update(wf_upgrade_ts.CONFIG)
 wf_upgrade.CONFIG.update(wf_upgrade_panel.CONFIG)
 wf_upgrade.CONFIG.update(wf_upgrade_causal.CONFIG)
+wf_upgrade.CONFIG.update(wf_upgrade_micro.CONFIG)
+wf_upgrade.CONFIG.update(wf_upgrade_bayes.CONFIG)
+wf_upgrade.CONFIG.update(wf_upgrade_fin.CONFIG)
 for _m in MODELS:                                          # models upgraded to the full paper chain
     if _m["id"] in wf_upgrade.CONFIG:
         _m["fn"] = wf_upgrade.wrap(_m["id"], _m["fn"], wf_upgrade.CONFIG[_m["id"]])
 STAT_MODELS = stat_registry.build(col, cols, num, sel)       # the Statistics Division: its own page, registered like every other model
 STAT_GROUPS = stat_registry.STAT_GROUPS
+for _m in STAT_MODELS:                                     # Statistics Division procedures with the full chain added
+    if _m["id"] in wf_upgrade_stat.CONFIG:
+        _m["fn"] = wf_upgrade.wrap(_m["id"], _m["fn"], wf_upgrade_stat.CONFIG[_m["id"]])
 BY_ID = {m["id"]: m for m in MODELS + STAT_MODELS}
 GROUPS = ["Time series", "Panel data", "Causal inference", "Machine learning", "Bayesian", "Markov switching"]
 
