@@ -39,6 +39,14 @@ def test_kss_null_matches_published_critical_value():
     assert abs(np.percentile(null, 5) - (-2.93)) < 0.15          # KSS (2003) Table 1, demeaned case
 
 
+def test_kss_robust_lags_stay_within_max_lags():
+    for pmax in range(0, 15):
+        for p in range(pmax + 1):
+            lags = NL._kss_robust_lags(p, pmax)
+            assert all(0 <= q <= pmax for q in lags) and p not in lags
+    assert NL._kss_robust_lags(4, 4) == [2]
+
+
 def test_kss_rejects_a_stationary_estar_process():
     rng = np.random.default_rng(3)
     T = 600

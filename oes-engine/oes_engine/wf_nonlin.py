@@ -149,6 +149,11 @@ def _estar_linearity(x, p, d):
     return float(F), float(stats.f.sf(F, q, n - k)), q, n - k
 
 
+def _kss_robust_lags(p, pmax):
+    """Alternative lag counts for the robustness table, all within the user's maximum."""
+    return sorted({max(0, p - 2), min(p + 2, pmax), min(pmax, 12)} - {p})
+
+
 def kss_ur(df, spec):
     y = need(spec, "y", "series")
     d, labels = _series_frame(df, spec, [y])
@@ -259,7 +264,7 @@ def kss_ur(df, spec):
     for cs in KSS_CV:
         if cs != case:
             addrow(f"{cs.capitalize()} series", yv, cs, 0)
-    for pp in sorted({max(0, p - 2), p + 2, min(pmax, 12)} - {p}):
+    for pp in _kss_robust_lags(p, pmax):
         addrow(f"{pp} lags", yv, case, 0, pp)
     for k in range(1, kmax + 1):
         addrow(f"Fourier KSS, k = {k}", yv, case, k)
@@ -955,7 +960,11 @@ def _cluster_V(Z, e, u):
 
 
 def _pstr_lm(Yd, Xd_base, Xaux, u, N):
-    """González, Teräsvirta and van Dijk (2005) LM tests: Yd and the regressors are within-transformed. Returns LM (chi2), LM_F and a cluster-robust Wald."""
+    """González, Teräsvirta and van Dijk (2005) LM tests: Yd and the regressors are within-transformed. Returns LM (chi2), LM_F and a cluster-robust Wald.
+
+    LM_F follows the published definition, [(SSR0 - SSR1)/mK] / [SSR0/(TN - N - df)], with the restricted SSR0 in the
+    denominator (González et al. 2005; Colletaz and Hurlin 2006; the R package PSTR). It is the LM statistic rescaled,
+    not the textbook nested-regression F, so it is slightly smaller than that F when the alternative fits better."""
     b0, e0 = _ols(Yd, Xd_base)
     Z = np.column_stack([Xd_base, Xaux])
     b1, e1 = _ols(Yd, Z)
