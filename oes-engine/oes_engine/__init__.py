@@ -17,6 +17,7 @@ from . import bayes, bayes_extra, bayes_more, breaks, causal, causal_extra, lp, 
 from . import panel_extra, ml_extra
 from . import panel_more, ts_more
 from . import wf_var
+from . import wf_trend
 from . import finance, nonparam, productivity
 from . import stat_registry
 from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
@@ -24,7 +25,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.8.0"
+__version__ = "1.9.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -695,6 +696,36 @@ MODELS += [
                  sel("augment", "Lag-augmented time-varying tests", [["yes", "Yes (one extra lag)"], ["no", "No"]], "yes"),
                  num("window", "Minimum window (blank = 20% of the sample)", ""), num("sims", "Simulations for critical values", 500)],
          example=dict(file=TS + "growth_risk.csv", spec=dict(y="growth", x="term", time="date", max_lags=8))),
+    dict(id="dfm_nowcast", group="Time series", name="Dynamic factor nowcasting workflow (mixed frequency, news decomposition)", guide="time-series-guide/dfm-nowcast.html", fn=wf_trend.dfm_nowcast,
+         fields=[cols("monthly", "Monthly indicators"), col("quarterly", "Quarterly target (value in the last month of each quarter)"), TIME,
+                 num("factors", "Number of factors (blank = Bai-Ng)", ""), num("factor_lags", "Factor VAR lags", 2),
+                 sel("idio_ar", "AR(1) idiosyncratic errors", [["yes", "Yes"], ["no", "No"]], "yes"),
+                 num("eval_quarters", "Quarters in the out-of-sample evaluation", 20), num("news_months", "Months of new data in the news decomposition", 1)],
+         example=dict(file=TS + "nowcast_us.csv", spec=dict(monthly=["ip_growth", "unrate_change", "cpi_inflation", "sp500_return", "baa_spread", "term_spread", "m2_growth"],
+                                                            quarterly="gdp_growth", time="date", factor_lags=2, eval_quarters=20))),
+    dict(id="midas", group="Time series", name="MIDAS regression workflow (mixed-frequency nowcasting)", guide="time-series-guide/midas.html", fn=wf_trend.midas,
+         fields=[col("y", "Quarterly target (value in the last month of each quarter)"), col("x", "Monthly predictor"), TIME,
+                 sel("weights", "Weighting scheme", [["expalmon", "Exponential Almon"], ["beta", "Beta"]], "expalmon"),
+                 num("k", "Monthly lags (blank = by BIC)", ""), num("max_k", "Largest number of monthly lags", 18), num("ylags", "Autoregressive lags of the target", 1)],
+         example=dict(file=TS + "nowcast_us.csv", spec=dict(y="gdp_growth", x="ip_growth", time="date", weights="expalmon", max_k=18, ylags=1))),
+    dict(id="hlw_rstar", group="Time series", name="Natural rate of interest workflow (Holston-Laubach-Williams)", guide="time-series-guide/hlw-rstar.html", fn=wf_trend.hlw_rstar,
+         fields=[col("y", "Log real GDP x 100"), col("inflation", "Inflation (annualised quarterly)"), col("rate", "Nominal policy rate"), TIME,
+                 num("lambda_g", "Signal-to-noise ratio lambda_g", 0.05), num("lambda_z", "Signal-to-noise ratio lambda_z", 0.03)],
+         example=dict(file=TS + "macro_quarterly.csv", spec=dict(y="log_gdp", inflation="pce_inflation", rate="fedfunds", time="date", lambda_g=0.05, lambda_z=0.03))),
+    dict(id="ucsv", group="Time series", name="Trend inflation workflow (UC-SV, Stock-Watson)", guide="time-series-guide/ucsv.html", fn=wf_trend.ucsv,
+         fields=[col("y", "Inflation"), TIME, num("gamma", "Volatility of volatility gamma", 0.2), num("draws", "Posterior draws", 5000), num("burn", "Burn-in draws", 2000),
+                 num("particles", "Particles (real-time filter)", 2000), num("seed", "Random seed", 12345)],
+         example=dict(file=TS + "macro_quarterly.csv", spec=dict(y="pce_inflation", time="date", gamma=0.2, draws=5000, burn=2000, particles=2000, seed=12345))),
+    dict(id="bn_filter", group="Time series", name="Output gap workflow (Beveridge-Nelson filter, Kamber-Morley-Wong)", guide="time-series-guide/bn-filter.html", fn=wf_trend.bn_filter,
+         fields=[col("y", "Log output x 100 (or set Log to yes)"), col("recession", "Recession indicator 0/1 (optional)", required=False), TIME,
+                 sel("log", "Take 100 x log first", [["no", "No"], ["yes", "Yes"]], "no"), num("p", "AR lags for growth", 12),
+                 txt("delta", "Signal-to-noise ratio delta (automatic, ols or a number)", "automatic"), txt("break_date", "Break in mean growth for robustness (period label, optional)", "")],
+         example=dict(file=TS + "macro_quarterly.csv", spec=dict(y="log_gdp", recession="nber_recession", time="date", p=12, delta="automatic", break_date="2006Q1"))),
+    dict(id="ms_dfm", group="Time series", name="Business-cycle regimes workflow (Markov-switching dynamic factor model)", guide="time-series-guide/ms-dfm.html", fn=wf_trend.ms_dfm,
+         fields=[cols("vars", "Coincident indicators (growth rates)"), col("reference", "Reference recession indicator 0/1 (optional)", required=False), TIME,
+                 num("regimes", "Regimes", 2), num("order", "AR order of the factor", 2)],
+         example=dict(file=TS + "coincident_us.csv", spec=dict(vars=["gdp_growth", "cons_growth", "inv_growth", "income_growth"], reference="nber_recession", time="date",
+                                                               regimes=2, order=2))),
     dict(id="wavelet", group="Time series", name="Wavelet coherence", guide="time-series-guide/wavelet.html", fn=ts_extra.wavelet,
          fields=[col("x", "First series"), col("y", "Second series"), TIME, num("pmin", "Shortest period", 16), num("pmax", "Longest period", ""), num("sims", "Simulation replications", 100), num("seed", "Random seed", 0)],
          example=dict(file=OX + "wavelet_us.csv", spec=dict(x="infl", y="m2", time="date", pmin=16, pmax=256, sims=60))),
