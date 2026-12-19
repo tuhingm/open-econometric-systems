@@ -224,3 +224,15 @@ def test_dfm_news_adds_up_to_revision():
     before, after = nt[0][1], nt[-1][1]
     news = sum(row[1] for row in nt[1:-1])
     assert abs(before + news - after) < 2e-3
+
+
+def test_midas_design_uses_the_previous_calendar_quarter():
+    idx = pd.period_range("2000-01", periods=24, freq="M").astype(str)
+    y = np.full(24, np.nan)
+    y[2::3] = np.arange(8, dtype=float)             # quarter-end values 0..7
+    y[8] = np.nan                                   # quarter 3 missing
+    d = pd.DataFrame({"y": y, "x": np.arange(24, dtype=float)}, index=idx)
+    rows, yy, Xh, Yl = WT._midas_design(d, "y", "x", 3, 1)
+    assert 11 not in rows                           # quarter 4 has no observed previous quarter, so it is dropped
+    for r_, lag in zip(rows, Yl[:, 0]):
+        assert lag == y[r_ - 3]

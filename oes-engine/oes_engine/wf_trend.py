@@ -233,14 +233,15 @@ def _midas_design(d, y, x, K, ylags):
     q = np.where(~np.isnan(yv))[0]
     rows, Xh, Yl, yy = [], [], [], []
     for j, i in enumerate(q):
-        if i - K + 1 < 0 or j < ylags:
+        if i - K + 1 < 0 or i - 3 * ylags < 0:
             continue
         hx = xv[i - K + 1:i + 1][::-1]
-        if np.isnan(hx).any():
+        lags = [yv[i - 3 * l] for l in range(1, ylags + 1)]          # the target in the previous calendar quarters
+        if np.isnan(hx).any() or np.isnan(lags).any():
             continue
         rows.append(i)
         Xh.append(hx)
-        Yl.append([yv[q[j - l]] for l in range(1, ylags + 1)])
+        Yl.append(lags)
         yy.append(yv[i])
     return np.array(rows), np.array(yy), np.array(Xh), np.array(Yl).reshape(len(yy), ylags)
 
@@ -393,8 +394,12 @@ def midas(df, spec):
     # step 5: out-of-sample nowcasts (expanding window)
     start = max(int(0.6 * n), 25)
     act, fm, far, ffl, fu = [], [], [], [], []
+    th_prev = None
     for t in range(start, n):
-        thc, bc, _, _ = _midas_fit(yy[:t], Xh[:t], Yl[:t], scheme, starts=[tuple(th)])
+        # only data up to t: the default starts plus the previous window's estimate (never the full-sample estimate)
+        st = None if th_prev is None else [(0.0, 0.0), tuple(th_prev)]
+        thc, bc, _, _ = _midas_fit(yy[:t], Xh[:t], Yl[:t], scheme, starts=st)
+        th_prev = thc
         W0n = np.concatenate([[1.0], Yl[t]])
         fm.append(float(np.concatenate([W0n, [Xh[t] @ midas_weights(thc, K, scheme)]]) @ bc))
         _, bu, _, _ = _midas_fit(yy[:t], Xh[:t], Yl[:t], "umidas")
