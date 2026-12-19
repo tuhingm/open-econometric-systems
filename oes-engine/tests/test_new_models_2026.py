@@ -9,11 +9,12 @@ import pytest
 
 import oes_engine as E
 from test_models import example, rows
+from oes_engine.wf_upgrade import _strip as _st   # workflow tables carry a step label in front of the title
 
 
 def T(r, prefix):
     assert "error" not in r, r.get("error")
-    return next(t for t in r["tables"] if t["title"].startswith(prefix))
+    return next(t for t in r["tables"] if _st(t["title"]).startswith(prefix))
 
 
 def S(r, label):
@@ -290,8 +291,6 @@ def T_(r):
 
 
 def test_fourier_examples_run():
-    r = example("fourier_ur")
-    assert S(r, "Frequency k (ADF)") == 1
     r = example("fourier_coint")
     assert S(r, "Frequency k") == 2
 
@@ -380,7 +379,7 @@ def test_gvar_example_runs():
     s = {x["label"]: x["value"] for x in r["summary"]}
     assert s["Units"] == 10 and s["Global VAR dimension"] == 20
     assert s["Largest eigenvalue modulus"] < 1
-    corr = [t for t in r["tables"] if t["title"].startswith("Average pairwise")][0]["rows"]
+    corr = [t for t in r["tables"] if _st(t["title"]).startswith("Average pairwise")][0]["rows"]
     assert abs(float(corr[0][3])) < abs(float(corr[0][1]))
 
 

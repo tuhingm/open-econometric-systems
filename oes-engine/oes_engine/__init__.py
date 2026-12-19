@@ -19,6 +19,7 @@ from . import panel_more, ts_more
 from . import wf_var
 from . import wf_trend
 from . import wf_nonlin
+from . import wf_upgrade
 from . import finance, nonparam, productivity
 from . import stat_registry
 from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
@@ -26,7 +27,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.10.0"
+__version__ = "1.11.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -638,11 +639,6 @@ MODELS += [
                  sel("step", "Quantile grid", [["0.1", "0.1, 0.2, ..., 0.9"], ["0.05", "0.05, 0.10, ..., 0.95 (slower)"]], "0.1"),
                  num("bandwidth", "Kernel bandwidth h", 0.05), sel("lag_y", "Include y(t-1)", [["yes", "Yes"], ["no", "No"]], "yes")],
          example=dict(file=OX + "markets.csv", spec=dict(y="krw_change", x="sp500_return", time="date", step="0.1", bandwidth=0.05))),
-    dict(id="fourier_ur", group="Time series", name="Fourier unit-root and stationarity tests (smooth breaks)", guide="time-series-guide/fourier-unit-root.html", fn=ts_more.fourier_ur,
-         fields=[col("y", "Series"), TIME, sel("trend", "Deterministic terms", [["c", "Constant"], ["ct", "Constant and trend"]], "c"),
-                 num("k", "Frequency k (blank = smallest SSR)", ""), num("kmax", "Largest frequency", 5), num("maxlag", "Maximum ADF lag (BIC)", 8),
-                 num("sims", "Simulation replications (critical values)", 1000), num("seed", "Random seed", 0)],
-         example=dict(file=TS + "us_monthly.csv", spec=dict(y="gs10", time="date", trend="c", sims=500))),
     dict(id="fourier_coint", group="Time series", name="Fourier cointegration test (Tsong et al.)", guide="time-series-guide/fourier-cointegration.html", fn=ts_more.fourier_coint,
          fields=[col("y", "Dependent variable"), cols("x", "Regressors (up to four)"), TIME,
                  sel("trend", "Deterministic terms", [["c", "Constant"], ["ct", "Constant and trend"]], "c"),
@@ -981,6 +977,9 @@ MODELS += [
          example=dict(file=NP + "danish.csv", spec=dict(x="claim", threshold=10))),
 ]
 
+for _m in MODELS:                                          # models upgraded to the full paper chain
+    if _m["id"] in wf_upgrade.CONFIG:
+        _m["fn"] = wf_upgrade.wrap(_m["id"], _m["fn"], wf_upgrade.CONFIG[_m["id"]])
 STAT_MODELS = stat_registry.build(col, cols, num, sel)       # the Statistics Division: its own page, registered like every other model
 STAT_GROUPS = stat_registry.STAT_GROUPS
 BY_ID = {m["id"]: m for m in MODELS + STAT_MODELS}
