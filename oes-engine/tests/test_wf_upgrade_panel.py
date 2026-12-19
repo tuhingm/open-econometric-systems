@@ -80,3 +80,10 @@ def test_short_panels_skip_unit_root_tests():
     assert not any("unit-root" in t for t in titles)
     titles = [t["title"] for t in P.panel_pre(_panel(T=20), dict(y="y", x=["x"], unit="u", time="t"))]
     assert any("unit-root" in t for t in titles)
+
+
+def test_robustness_rows_apply_their_own_change():
+    r, ex, path = example("cre")
+    rb = r["tables"][-1]
+    rows = {row[0]: row[2:-1] for row in rb["rows"]}
+    assert rows["Without time effects"] != rows["Baseline"]                 # the variant's spec is the one estimated

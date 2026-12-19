@@ -335,7 +335,7 @@ CONFIG = {
     "pthresh": dict(pre=lambda df, s: panel_pre(df, s, [s["y"]] + _xs(s) + _as_list(s.get("threshold"))),
                     diag=panel_diag("Residual diagnostics of the linear fixed-effects model (the null of the threshold test)"),
                     variants=lambda df, s: [alt(df, _boot_small(s, boot=100), "Trimming 10%", trim=0.10), alt(df, _boot_small(s, boot=100), "One threshold at most", max_thresholds="1")]
-                    + [(l, d, _boot_small(s, boot=100)) for l, d, _ in _unit_halves(df, s)],
+                    + [(l, d, _boot_small(sv, boot=100)) for l, d, sv in _unit_halves(df, s)],
                     key=lambda r, s: [(f"Threshold {rw[0]}", rw[1]) for t in r["tables"] if _strip(t["title"]).startswith("Estimated thresholds") for rw in t["rows"][:2]]
                     + [(f"Test: {rw[0]}", rw[1]) for t in r["tables"][:1] for rw in t["rows"][:2]],
                     note="Estimated thresholds and the threshold tests (bootstrap with 100 draws in the variants)."),
@@ -348,17 +348,17 @@ CONFIG = {
     "ife": dict(pre=panel_pre, diag=panel_diag(), variants=lambda df, s: [alt(df, s, f"{k} factor(s)", factors=k) for k in (1, 3) if k != int(s.get("factors") or 2)]
                 + [alt(df, s, "Unit effects only" if (s.get("effects") or "twoway") == "twoway" else "Two-way effects", effects="unit" if (s.get("effects") or "twoway") == "twoway" else "twoway")] + _unit_halves(df, s) + _time_halves(df, s),
                 key=COEF(), note="Coefficients with other numbers of factors, other additive effects and on halves of the sample."),
-    "twfe": dict(pre=panel_pre, diag=panel_diag(), variants=lambda df, s: [(l, d, _boot_small(s, boot=99, placebo=50)) for l, d, _ in _unit_halves(df, s) + _time_halves(df, s)],
+    "twfe": dict(pre=panel_pre, diag=panel_diag(), variants=lambda df, s: [(l, d, _boot_small(sv, boot=99, placebo=50)) for l, d, sv in _unit_halves(df, s) + _time_halves(df, s)],
                  key=lambda r, s: [(f"{rw[0]}: {c}", rw[j]) for t in r["tables"] if _strip(t["title"]).startswith("Coefficients under three sets") for rw in t["rows"][:2] for j, c in enumerate(t["columns"][1:3], 1)],
                  note="Coefficients under the alternative sets of effects on halves of the sample (bootstrap and placebo draws reduced in the variants)."),
     "dpthresh": dict(pre=lambda df, s: panel_pre(df, s, [s["y"]] + _xs(s) + _as_list(s.get("tvar"))),
                      variants=lambda df, s: [alt(df, _boot_small(s, boot=49), "Trimming 10%", trim=0.10), alt(df, _boot_small(s, boot=49), "Trimming 25%", trim=0.25)]
-                     + [(l, d, _boot_small(s, boot=49)) for l, d, _ in _unit_halves(df, s)],
+                     + [(l, d, _boot_small(sv, boot=49)) for l, d, sv in _unit_halves(df, s)],
                      key=lambda r, s: [(f"{rw[0]}", rw[1]) for t in r["tables"] if _strip(t["title"]).startswith("Threshold") for rw in t["rows"][:2]]
                      + [(f"{rw[0]}", rw[1]) for t in r["tables"] if _strip(t["title"]).startswith("Estimates at the") for rw in t["rows"][:3]],
                      note="The threshold and the regime coefficients under other trimming and on halves of the units (bootstrap with 49 draws in the variants)."),
     "pquant": dict(pre=panel_pre, diag=panel_diag("Residual diagnostics of the fixed-effects mean regression"),
-                   variants=lambda df, s: [(l, d, _boot_small(s, boot=20)) for l, d, _ in _toggle("time_effects", "With time effects", "Without time effects", default="yes")(df, s) + _unit_halves(df, s)],
+                   variants=lambda df, s: [(l, d, _boot_small(sv, boot=20)) for l, d, sv in _toggle("time_effects", "With time effects", "Without time effects", default="yes")(df, s) + _unit_halves(df, s)],
                    key=lambda r, s: [(f"{rw[0]}, q{rw[1]}", rw[2]) for t in r["tables"][:1] for rw in t["rows"] if float(rw[1]) in (0.1, 0.5, 0.9)][:6],
                    note="The coefficient by quantile with and without time effects and on halves of the units (20 bootstrap draws in the variants, which affects only the standard errors)."),
     "spatial": dict(pre=panel_pre, diag=panel_diag("Residual diagnostics of the non-spatial fixed-effects regression"),
