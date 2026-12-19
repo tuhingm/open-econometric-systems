@@ -161,3 +161,54 @@ def hac_wald(b, V, R, r=None):
     d = R @ b - r
     W = float(d @ np.linalg.solve(R @ V @ R.T, d))
     return W, float(stats.chi2.sf(W, R.shape[0]))
+
+
+def bai_ng(X, kmax):
+    """Bai and Ng (2002) information criteria on standardised data (balanced). Returns the table and the k chosen
+    by IC_p2 (at least 1)."""
+    T, N = X.shape
+    Z = (X - X.mean(0)) / X.std(0)
+    U, s, Vt = np.linalg.svd(Z, full_matrices=False)
+    ev = s ** 2 / T
+    C1 = (N + T) / (N * T) * np.log(N * T / (N + T))
+    C2 = (N + T) / (N * T) * np.log(min(N, T))
+    C3 = np.log(min(N, T)) / min(N, T)
+    rows, best = [], {1: (0, np.inf), 2: (0, np.inf), 3: (0, np.inf)}
+    V0 = float((Z ** 2).sum() / (N * T))
+    for k in range(0, kmax + 1):
+        if k:
+            F = np.sqrt(T) * U[:, :k]
+            Lm = Z.T @ F / T
+            Vk = float(((Z - F @ Lm.T) ** 2).sum() / (N * T))
+        else:
+            Vk = V0
+        vals = [np.log(Vk) + k * C1, np.log(Vk) + k * C2, np.log(Vk) + k * C3]
+        for i, v in enumerate(vals, 1):
+            if v < best[i][1]:
+                best[i] = (k, v)
+        rows.append([k, f(Vk, 4)] + [f(v, 4) for v in vals] + [f(100 * float(ev[:k].sum() / ev.sum()), 1) if k else 0.0])
+    tab = table("Number of factors (Bai and Ng 2002)", ["Factors k", "Residual variance", "IC_p1", "IC_p2", "IC_p3", "Cumulative % of variance"], rows,
+                f"Balanced panel of standardised series. Chosen: IC_p1 {best[1][0]}, IC_p2 {best[2][0]}, IC_p3 {best[3][0]}. With fewer than 20 series the criteria are only a guide.")
+    return tab, max(1, best[2][0])
+
+
+def forecast_table(actual, fcs, title, note=None, h=1):
+    """RMSE and MAE of competing forecasts and Diebold-Mariano tests against the first (the model)."""
+    from .ts_extra import _dm
+    a = np.asarray(actual, float)
+    names = list(fcs)
+    base = np.asarray(fcs[names[0]], float)
+    rows = []
+    for nm in names:
+        fc = np.asarray(fcs[nm], float)
+        e = a - fc
+        rmse, mae = float(np.sqrt(np.mean(e ** 2))), float(np.mean(np.abs(e)))
+        if nm == names[0]:
+            rows.append([nm, f(rmse, 4), f(mae, 4), 1.0, None, None])
+        else:
+            d = (a - base) ** 2 - e ** 2
+            dm, p = _dm(d, h)
+            rows.append([nm, f(rmse, 4), f(mae, 4), f(float(np.sqrt(np.mean((a - base) ** 2))) / rmse, 4), f(dm, 3), f(p, 4)])
+    return table(title, ["Forecast", "RMSE", "MAE", f"RMSE of {names[0]} relative to this", "Diebold-Mariano", "p-value"], rows,
+                 (note + " " if note else "") + f"Diebold-Mariano tests (Harvey-Leybourne-Newbold correction) of equal squared-error loss against {names[0]}; "
+                 f"a negative statistic means {names[0]} is more accurate.")
