@@ -236,3 +236,19 @@ def test_midas_design_uses_the_previous_calendar_quarter():
     assert 11 not in rows                           # quarter 4 has no observed previous quarter, so it is dropped
     for r_, lag in zip(rows, Yl[:, 0]):
         assert lag == y[r_ - 3]
+
+
+def test_midas_handles_months_absent_from_the_file():
+    rng = np.random.default_rng(9)
+    months = pd.period_range("1990-01", periods=360, freq="M")
+    x = rng.standard_normal(360)
+    y = np.full(360, np.nan)
+    y[2::3] = 0.5 + rng.standard_normal(120)
+    df = pd.DataFrame({"date": months.astype(str), "y": y, "x": x})
+    full = WT.midas(df, dict(y="y", x="x", time="date", k=6))
+    gap = df.drop(index=[121]).reset_index(drop=True)            # February 2000 absent from the file
+    d, labels = WT._monthly_complete(*WT._frame_keep_na(gap, dict(time="date"), ["y", "x"]))
+    assert len(d) == 360 and np.isnan(d["x"].iloc[121]) and labels[121] == "2000-02"
+    rows, yy, Xh, Yl = WT._midas_design(d, "y", "x", 6, 1)
+    assert all(Yl[k, 0] == d["y"].iloc[r - 3] for k, r in enumerate(rows))
+    assert full["summary"]
