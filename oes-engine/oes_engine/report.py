@@ -11,7 +11,7 @@ def tables(result, prefix=""):
     if "error" in result:
         raise ValueError(result["error"])
     import re
-    strip = re.compile(r"^Step \d+, [^:]+: ")             # workflow tables also match on the title without their step label
+    strip = re.compile(r"^(Step|Stage) \d+, [^:]+: ")     # workflow tables also match on the title without their step or stage label
     return [t for t in result["tables"] if t["title"].startswith(prefix) or strip.sub("", t["title"]).startswith(prefix)]
 
 
