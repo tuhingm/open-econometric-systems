@@ -1161,6 +1161,14 @@ def fiscal_react(df, spec):
     rows.append(["R-squared", f(1 - np.var(e1) / np.var(y), 3), None, f(1 - np.var(e2) / np.var(y), 3), None, f(1 - np.var(e3) / np.var(y), 3), None])
     tabs.append(N.stage(4, table(f"Fiscal reaction functions ({T} periods, {labs[0]} to {labs[-1]})", ["Term", "Static Bohn", "HAC s.e.", "Dynamic", "HAC s.e.", "Cubic (fiscal fatigue)", "HAC s.e."], rows,
                                  f"Bohn (1998) static model; dynamic model with the lagged balance (Ghosh et al. 2013); cubic terms jointly: Wald = {N.num(wcub, 2)}, {N.pv(pcub)}.")))
+    reg_rows = []
+    for nm_, m_ in ((f"{dn}(t-1) <= {N.num(gstar, 1)}", q <= gstar), (f"{dn}(t-1) > {N.num(gstar, 1)}", q > gstar)):
+        if m_.sum() >= X.shape[1] + 4:
+            bq_, sq_, _, _ = _hac_ols(y[m_], X[m_], L)
+            reg_rows.append([nm_, int(m_.sum()), f(bq_[1], 4), f(sq_[1], 4), f(float(stats.norm.sf(bq_[1] / sq_[1])), 4)])
+    if reg_rows:
+        tabs.append(N.stage(4, table(f"Threshold regimes in lagged debt (split at {N.num(gstar, 1)}, Stage 2)", ["Regime", "Periods", "rho", "HAC s.e.", "p-value (rho > 0)"], reg_rows,
+                                     "Each regime re-estimates the static model; with few periods per regime read the signs, not the significance.")))
     rho, t_rho = b1[1], b1[1] / se1[1]
     p_rho = float(stats.norm.sf(t_rho))
     tabs.append(N.stage(4, N.vtable("Bohn's sustainability test", [
@@ -2108,7 +2116,7 @@ def ews(df, spec):
                stat("AUROC (out of sample)", a_o if oos else None, 3)]
     notes = ["Nine stages: design with post-crisis exclusion, univariate signals and event counts, model tree, signal composite and logits, discrimination and calibration, robustness, thresholds and out-of-sample evaluation, paper kit, reproducibility.",
              "References: Kaminsky and Reinhart (1999), American Economic Review 89, 473-500; Bussiere and Fratzscher (2006), Journal of International Money and Finance 25, 953-973; "
-             "Alessi and Detken (2011), European Journal of Political Economy 27, 520-533; Sarlin (2013), Economics Letters 119, 62-66; DeLong, DeLong and Clarke-Pearson (1988), Biometrics 44, 837-845; "
+             "Alessi and Detken (2011), European Journal of Political Economy 27, 520-533; Sarlin (2013), Economics Letters 119, 1-7; DeLong, DeLong and Clarke-Pearson (1988), Biometrics 44, 837-845; "
              "Laeven and Valencia (2020), IMF Economic Review 68, 307-361."]
     return result("ews", "Early-warning system for crises", n, summary, tabs, charts, notes)
 
@@ -2194,7 +2202,7 @@ def growth_acc(df, spec):
                           "Time-varying shares (Tornqvist) are needed." if rejs / max(1, trend_sig) > 0.25 else "Shares are roughly constant; results will not depend much on the share choice."))
     pre += [N.vrow("ADF rejects a unit root in log K/Y, share of units (Kaldor fact)", rej / max(1, nky), None, None, f"{rej} of {nky}",
                    "Capital deepening is a transition, not a permanent trend, in most units." if rej / max(1, nky) > 0.5 else "K/Y trends in most units: capital deepening is persistent; read long-run TFP shares with care."),
-            N.vrow("Correlation of capital-deepening and TFP contributions", corr_kA, None, None, "positive" if corr_kA > 0 else "negative",
+            N.vrow("Correlation of capital-deepening and TFP contributions", corr_kA, None, None, "near zero" if abs(corr_kA) < 0.1 else ("positive" if corr_kA > 0 else "negative"),
                    "TFP growth and investment move together: TFP partly drives capital (Stage 7 reports the Klenow and Rodriguez-Clare variant)." if corr_kA > 0.2 else "Weak link; the standard split is informative."),
             N.vrow("Coverage of hours", float(d[hrs].notna().mean()) if hrs else 0.0, None, None, N.pct(float(d[hrs].notna().mean())) if hrs else "not supplied",
                    "Hours-adjusted accounting is a robustness row on the covered subsample." if hrs else "Workers only.")]
