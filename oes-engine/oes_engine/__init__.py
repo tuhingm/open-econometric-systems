@@ -31,6 +31,7 @@ from . import wf_upgrade_stat
 from . import wf_upgrade_dec
 from . import ecb_methods
 from . import wf_upgrade_ecb
+from . import wf9_ts
 from . import finance, nonparam, productivity
 from . import stat_registry
 from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
@@ -38,7 +39,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.17.0"
+__version__ = "1.18.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -954,7 +955,7 @@ MODELS += [
     dict(id="nelson_siegel", group="Finance", name="Nelson-Siegel yield curve: level, slope and curvature factors", guide="finance-guide/yield-curve.html", fn=finance.nelson_siegel,
          fields=[cols("yields", "Yield columns (one per maturity)"), num("maturities", "Maturities in months, in the same order (comma-separated)", "1,3,6,12,36,60,120"), TIME,
                  num("lambda", "lambda per month (blank = estimate)", ""), num("horizon", "Forecast horizon (months)", 12)],
-         example=dict(file=FI + "irates.csv", spec=dict(yields=["r1", "r3", "r6", "r12", "r36", "r60", "r120"], maturities="1,3,6,12,36,60,120", time="month"))),
+         example=dict(file=FI + "irates.csv", spec=dict(yields=["r1", "r2", "r3", "r5", "r6", "r11", "r12", "r36", "r60", "r120"], maturities="1,3,6,12,36,60,120", time="month"))),
     dict(id="sfa", group="Productivity and spatial", name="Stochastic frontier analysis: technical efficiency", guide="productivity-guide/stochastic-frontier.html", fn=productivity.sfa,
          fields=[col("y", "Output"), cols("x", "Inputs"), cols("z", "Variables that shift inefficiency (optional, heteroskedastic u)", required=False), col("group", "Group for efficiency summaries (optional)", required=False),
                  sel("frontier", "Frontier", [["production", "Production (output frontier)"], ["cost", "Cost (cost frontier)"]], "production"),
@@ -1012,6 +1013,56 @@ MODELS += [
          example=dict(file=NP + "danish.csv", spec=dict(x="claim", threshold=10))),
 ]
 
+# nine-stage research workflows, batch 1 (2026-12): each model runs the research question and design, pre-tests with
+# rules, a model-selection tree, estimation, diagnostics, robustness, extensions, a paper kit and a reproducibility record
+FG = "finance-guide/examples/"
+MODELS += [
+    dict(id="coint_breaks", group="Time series", name="Cointegration with multiple structural breaks workflow (Maki, Kejriwal-Perron)", guide="time-series-guide/cointegration-breaks.html", fn=wf9_ts.coint_breaks,
+         fields=[col("y", "Dependent variable (I(1))"), cols("x", "Regressors (I(1), up to 4)"), TIME, num("max_breaks", "Maximum number of breaks", 3), num("trim", "Trimming", 0.15),
+                 sel("lag_rule", "ADF lag rule", [["tsig", "t-sig (general to specific)"], ["aic", "AIC"], ["bic", "BIC"]], "tsig"), num("max_lags", "Maximum ADF lag", 8),
+                 num("leads", "Leads and lags (dynamic OLS)", 2),
+                 sel("model", "Maki model", [["auto", "Chosen by the tree"], ["0", "Level shift"], ["1", "Level shift with trend"], ["2", "Regime shift"], ["3", "Regime shift with trend"]], "auto")],
+         example=dict(file=TS + "stock_dividends.csv", spec=dict(y="log_real_price", x=["log_real_dividend"], time="year", max_breaks=3, trim=0.15, lag_rule="tsig", max_lags=8, leads=2, model="auto"))),
+    dict(id="seasonal_coint", group="Time series", name="Seasonal unit roots and seasonal cointegration workflow (HEGY, Canova-Hansen, EGHL)", guide="time-series-guide/seasonal-unit-roots.html", fn=wf9_ts.seasonal_coint,
+         fields=[col("y", "Dependent variable (quarterly, logs)"), col("x", "Partner variable (quarterly, logs)"), TIME,
+                 sel("deterministics", "Deterministic terms", [["cst", "Constant, seasonal dummies and trend"], ["cs", "Constant and seasonal dummies"], ["c", "Constant only"]], "cst"),
+                 num("max_lags", "Maximum lag of the fourth difference", 6), num("sims", "Simulations for the critical values", 3000), num("seed", "Random seed", 1990)],
+         example=dict(file=TS + "uk_consumption_income.csv", spec=dict(y="log_consumption", x="log_income", time="date", deterministics="cst", max_lags=6, sims=3000, seed=1990))),
+    dict(id="har_rv", group="Finance", name="Realized volatility workflow (HAR, HAR-J/CJ, HARQ)", guide="finance-guide/har-realized-volatility.html", fn=wf9_ts.har_rv,
+         fields=[col("rv", "Daily realized variance"), col("price", "Closing price (for the leverage term, optional)", required=False), col("bpv", "Bipower variation (for jumps, optional)", required=False),
+                 col("rq", "Realized quarticity (for HARQ, optional)", required=False), TIME, num("horizon", "Forecast horizon (days)", 1), num("window", "Rolling estimation window (days)", 1000)],
+         example=dict(file=FG + "spy_realized.csv", spec=dict(rv="rv5", price="close", bpv="bpv5", rq="rq5", time="date", horizon=1, window=1000))),
+    dict(id="jumps", group="Finance", name="Jump detection workflow (Barndorff-Nielsen-Shephard, Lee-Mykland)", guide="finance-guide/jumps.html", fn=wf9_ts.jumps,
+         fields=[col("rv", "Daily realized variance"), col("bpv", "Bipower variation"), col("iq", "Integrated quarticity estimate (MedRQ or tripower)"), col("price", "Closing price"),
+                 col("medrv", "MedRV (robustness, optional)", required=False), TIME, num("m", "Intraday returns per day", 78), num("alpha", "Significance level of the daily jump test", 0.001),
+                 num("k", "Lee-Mykland window (days)", 16), num("window", "Rolling window for forecasts (days)", 750)],
+         example=dict(file=FG + "spy_realized.csv", spec=dict(rv="rv5", bpv="bpv5", iq="medrq5", price="close", medrv="medrv5", time="date", m=78, alpha=0.001, k=16, window=750))),
+    dict(id="sv_leverage", group="Finance", name="Bayesian stochastic volatility with leverage workflow", guide="finance-guide/stochastic-volatility.html", fn=wf9_ts.sv_leverage,
+         fields=[col("price", "Price (or choose returns)", required=False), col("returns", "Returns in % (if no price)", required=False), col("rv", "Realized variance (for evaluation, optional)", required=False), TIME,
+                 num("draws", "Posterior draws", 3000), num("burn", "Burn-in draws", 1000), num("seed", "Random seed", 2007), num("phi_a", "Beta prior on (phi+1)/2: first parameter", 5),
+                 num("sigma_scale", "Prior scale of the volatility of volatility", 1)],
+         example=dict(file=FG + "spy_realized.csv", spec=dict(price="close", rv="rv5", time="date", draws=3000, burn=1000, seed=2007, phi_a=5, sigma_scale=1))),
+    dict(id="garch_midas", group="Finance", name="GARCH-MIDAS workflow: macro drivers of long-run volatility", guide="finance-guide/garch-midas.html", fn=wf9_ts.garch_midas,
+         fields=[col("y", "Daily return, %"), cols("x", "Monthly macro variables (repeated on each day, optional)", required=False), col("time", "Date column (YYYY-MM-DD)"),
+                 num("k", "MIDAS lags (months)", 12), num("test_months", "Out-of-sample months", 24)],
+         example=dict(file=FG + "crsp_macro_daily.csv", spec=dict(y="ret", x=["ip_growth", "inflation_change"], time="date", k=12, test_months=24))),
+    dict(id="density_fc", group="Time series", name="Density forecast evaluation workflow (log score, CRPS, PIT, pooling)", guide="time-series-guide/density-forecasts.html", fn=wf9_ts.density_fc,
+         fields=[col("y", "Variable to forecast"), TIME, num("lags", "AR lags", 2), txt("start_oos", "First forecast period (blank = 60% of the sample)", ""), num("rw_window", "Window of the random-walk density", 20)],
+         example=dict(file=TS + "us_quarterly_growth.csv", spec=dict(y="inflation", time="date", lags=2, start_oos="", rw_window=20))),
+    dict(id="realtime_rev", group="Time series", name="Real-time data and revisions workflow (news vs noise, real-time forecasting)", guide="time-series-guide/real-time-revisions.html", fn=wf9_ts.realtime_rev,
+         fields=[col("time", "Observation date column"), cols("vintages", "Vintage columns, oldest first (blank = all other columns)", required=False),
+                 num("final", "Release treated as final (0 = latest vintage)", 12),
+                 sel("growth", "Growth measure", [["quarter", "Annualized quarter-on-quarter"], ["year", "Year-on-year"]], "quarter"), num("lags", "AR lags for the real-time forecasts", 2)],
+         example=dict(file=TS + "realtime_gdp_us.csv", spec=dict(time="date", final=12, growth="quarter", lags=2))),
+    dict(id="acm_tp", group="Finance", name="Term premium workflow (Adrian-Crump-Moench affine model)", guide="finance-guide/term-premium.html", fn=wf9_ts.acm_tp,
+         fields=[cols("yields", "Yield columns (% a year)"), txt("maturities", "Maturities in months, same order (blank = read from the names)", ""), TIME, num("factors", "Pricing factors", 5)],
+         example=dict(file=FG + "irates.csv", spec=dict(yields=["r1", "r2", "r3", "r5", "r6", "r11", "r12", "r36", "r60", "r120"], maturities="", time="month", factors=5))),
+    dict(id="fx_rw", group="Time series", name="Exchange-rate forecasting against the random walk workflow (Meese-Rogoff, Clark-West)", guide="time-series-guide/exchange-rate-forecasting.html", fn=wf9_ts.fx_rw,
+         fields=[col("y", "Log exchange rate x 100"), col("x", "Predictor (forward premium or interest differential)"), cols("controls", "Other fundamentals (optional)", required=False), TIME,
+                 num("window", "Rolling window", 120)],
+         example=dict(file=TS + "fx_forward.csv", spec=dict(y="log_usd_gbp", x="fwd_premium_gbp", time="date", window=120))),
+]
+
 wf_upgrade.CONFIG.update(wf_upgrade_ts.CONFIG)
 wf_upgrade.CONFIG.update(wf_upgrade_panel.CONFIG)
 wf_upgrade.CONFIG.update(wf_upgrade_causal.CONFIG)
@@ -1040,7 +1091,7 @@ def packages(model_id):
     return ["scikit-learn", "xgboost"] if model_id == "xgb" else ["scikit-learn"]
 
 
-SLOW = {"svr", "krls", "dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial", "qardl", "qq"}
+SLOW = {"svr", "krls", "dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial", "qardl", "qq", "coint_breaks", "seasonal_coint", "sv_leverage", "garch_midas", "jumps", "har_rv"}
 
 
 def catalog(division="econometrics"):
