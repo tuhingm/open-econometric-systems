@@ -955,7 +955,7 @@ MODELS += [
     dict(id="nelson_siegel", group="Finance", name="Nelson-Siegel yield curve: level, slope and curvature factors", guide="finance-guide/yield-curve.html", fn=finance.nelson_siegel,
          fields=[cols("yields", "Yield columns (one per maturity)"), num("maturities", "Maturities in months, in the same order (comma-separated)", "1,3,6,12,36,60,120"), TIME,
                  num("lambda", "lambda per month (blank = estimate)", ""), num("horizon", "Forecast horizon (months)", 12)],
-         example=dict(file=FI + "irates.csv", spec=dict(yields=["r1", "r2", "r3", "r5", "r6", "r11", "r12", "r36", "r60", "r120"], maturities="1,3,6,12,36,60,120", time="month"))),
+         example=dict(file=FI + "irates.csv", spec=dict(yields=["r1", "r3", "r6", "r12", "r36", "r60", "r120"], maturities="1,3,6,12,36,60,120", time="month"))),
     dict(id="sfa", group="Productivity and spatial", name="Stochastic frontier analysis: technical efficiency", guide="productivity-guide/stochastic-frontier.html", fn=productivity.sfa,
          fields=[col("y", "Output"), cols("x", "Inputs"), cols("z", "Variables that shift inefficiency (optional, heteroskedastic u)", required=False), col("group", "Group for efficiency summaries (optional)", required=False),
                  sel("frontier", "Frontier", [["production", "Production (output frontier)"], ["cost", "Cost (cost frontier)"]], "production"),
