@@ -7,9 +7,20 @@ user's computer.
 
 **Use it:** <https://tuhingm.github.io/almamun/oes/>
 
-## Models (198)
+## Models (253)
 
-Every econometrics model (171) and every Statistics Division procedure (32) runs the full chain a paper reports, with every table labelled by its step: pre-tests, specification, estimation, diagnostics and robustness.
+Every econometrics model (221) and every Statistics Division procedure (32) runs the full chain a paper reports, with every table labelled by its step: pre-tests, specification, estimation, diagnostics and robustness.
+
+### Added in version 1.18 (50 workflows)
+
+Tested on simulated data with known true values, not against reference software; no guide pages yet. Not repeated in the group tables below.
+
+| Group | Models |
+|---|---|
+| Panel data (9) | PPML gravity with high-dimensional fixed effects · Fama-MacBeth cross-sectional regressions · Characteristic-sorted portfolios · Convergence and convergence clubs (Phillips-Sul) · Saving-investment correlation (Feldstein-Horioka) · Crisis early-warning system · Production function estimation with a proxy variable (Ackerberg-Caves-Frazer) · Firm markups from the production approach (De Loecker-Warzynski) · Development and growth accounting (Hall-Jones; Caselli) |
+| Causal inference (20) | Imputation difference-in-differences (Borusyak-Jaravel-Spiess) · Difference-in-differences with a continuous treatment (dose response) · Difference-in-differences with treatment switching on and off (de Chaisemartin-D'Haultfoeuille) · Regression kink design · Bunching estimator at a kink · Stacked event-study difference-in-differences · Changes-in-changes (Athey-Imbens) · Marginal treatment effects (local instrumental variables) · Difference-in-discontinuities · Oaxaca-Blinder decomposition · Unconditional quantile regression (recentred influence functions) · Reweighting decomposition (DiNardo-Fortin-Lemieux) · Inequality measurement and decomposition · Poverty measurement (Foster-Greer-Thorbecke) · Demand system: Almost Ideal Demand System · Differentiated-products demand (logit with Berry inversion) · Partial identification: treatment-effect bounds · Sensitivity to omitted variables (Oster; Cinelli-Hazlett) · Specification curve (multiverse) analysis · Local-projection difference-in-differences |
+| Time series (17) | SVAR identified through heteroskedasticity (Rigobon; Lanne-Lutkepohl) · Non-Gaussian SVAR (independent component identification) · SVAR historical decomposition and counterfactual · HAR model of realised volatility · GARCH-MIDAS: short and long-run volatility · Hybrid New Keynesian Phillips curve (GMM) · Monetary policy reaction function (forward-looking Taylor rule) · Debt sustainability: fiscal reaction function (Bohn) · Persistence and half-life (PPP, inflation inertia) · Okun's law: unemployment and output · CoVaR: systemic risk contribution (Adrian-Brunnermeier) · Marginal expected shortfall and SRISK · Return predictability with persistent predictors (Stambaugh bias and IVX) · Event study of abnormal returns · Uncovered interest parity and the forward premium puzzle · Model confidence set for forecast comparison · Forecast combination |
+| Machine learning (4) | Conformal prediction intervals · Quantile regression forests · Machine-learning forecasting comparison · Policy learning: who should be treated (Athey-Wager) |
 
 ### Econometrics (166)
 

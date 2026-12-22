@@ -31,6 +31,8 @@ from . import wf_upgrade_stat
 from . import wf_upgrade_dec
 from . import ecb_methods
 from . import wf_upgrade_ecb
+from . import wf_new_causal, wf_new_ts, wf_new_fin, wf_new_dist, wf_new_ml
+from .wf_new_specs import SPECS as _NEW_SPECS
 from . import finance, nonparam, productivity
 from . import stat_registry
 from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
@@ -38,7 +40,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.17.0"
+__version__ = "1.18.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -1023,6 +1025,10 @@ wf_upgrade.CONFIG.update(wf_upgrade_ecb.CONFIG)
 for _m in MODELS:                                          # models upgraded to the full paper chain
     if _m["id"] in wf_upgrade.CONFIG:
         _m["fn"] = wf_upgrade.wrap(_m["id"], _m["fn"], wf_upgrade.CONFIG[_m["id"]])
+for _mod in (wf_new_causal, wf_new_ts, wf_new_fin, wf_new_dist, wf_new_ml):   # the 50 paper workflows added in December 2026
+    for _m in _mod.MODELS:
+        _m["example"]["spec"] = dict(_NEW_SPECS[_m["id"]])
+        MODELS.append(_m)
 STAT_MODELS = stat_registry.build(col, cols, num, sel)       # the Statistics Division: its own page, registered like every other model
 STAT_GROUPS = stat_registry.STAT_GROUPS
 for _m in STAT_MODELS:                                     # Statistics Division procedures with the full chain added
@@ -1040,7 +1046,7 @@ def packages(model_id):
     return ["scikit-learn", "xgboost"] if model_id == "xgb" else ["scikit-learn"]
 
 
-SLOW = {"svr", "krls", "dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial", "qardl", "qq"}
+SLOW = {"svar_het", "svar_ica", "svar_hist", "garch_midas", "covar", "did_imputation", "mte", "bunching", "forecast_race", "qrf", "conformal", "prodfn", "markup", "policy_tree", "mcs", "svr", "krls", "dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial", "qardl", "qq"}
 
 
 def catalog(division="econometrics"):
