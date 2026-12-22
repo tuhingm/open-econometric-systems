@@ -42,3 +42,21 @@ def test_integer_against_enumeration():
     d = pd.read_csv(SITE / "oes/examples/opt_integer.csv")
     best = max(np.dot(x, d.benefit) for x in itertools.product((0, 1), repeat=len(d)) if np.dot(x, d.cost) <= 100)
     assert run("opt_integer")["summary"][0]["value"] == pytest.approx(best)
+
+
+@pytest.mark.parametrize("mid", [m["id"] for m in opt_models.MODELS])
+def test_explains_itself(mid):
+    r = run(mid)
+    assert [k for k, _ in r["explain"]] == ["The question", "Why we optimise", "The answer", "What optimising gains"]
+    assert all(v and "nan" not in v.split() for _, v in r["explain"])
+
+
+def test_optimised_rule_beats_historical():
+    r = run("opt_newton")
+    hist, best = table(r, "Comparison with the rule that fits the historical data")["rows"]
+    assert best[3] < 0.8 * hist[3]
+
+
+def test_integer_beats_ratio_ranking():
+    rows = dict((a[0], a[1]) for a in table(run("opt_integer"), "Comparison")["rows"])
+    assert rows["Integer programme"] > rows["Rank by benefit-cost ratio"]

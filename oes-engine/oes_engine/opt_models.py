@@ -14,7 +14,8 @@ G = "Policy optimisation"
 
 MACRO = [F("unemp", "Unemployment rate (or output gap)"), F("inflation", "Inflation (annualised, quarterly)"), F("rate", "Policy interest rate"),
          F("activity", "The first variable is", "select", "unemp", [["unemp", "An unemployment rate"], ["gap", "An output gap"]]),
-         F("time", "Date column", required=False), F("lam", "Weight on the output gap", "num", 0.5), F("mu", "Weight on the interest rate", "num", 0.5),
+         F("time", "Date column", required=False), F("infl", "Inflation column is", "select", "quarterly", [["quarterly", "Quarterly, annualised (averaged over four quarters)"], ["annual", "Already a four-quarter rate"]]),
+         F("lam", "Weight on the output gap", "num", 0.5), F("mu", "Weight on the interest rate", "num", 0.1),
          F("bcal", "Demand sensitivity to use if the data give the wrong sign", "num", 0.1)]
 
 
@@ -23,7 +24,7 @@ def _series(df, s, extra=()):
     d = data(df, s, ["unemp", "inflation", "rate"] + list(extra), keep=("time",), time="time", min_n=60)
     u = d[s["unemp"]].to_numpy(float)
     x = -(u - u.mean()) if s.get("activity", "unemp") == "unemp" else u - u.mean()
-    p = pd.Series(d[s["inflation"]].to_numpy(float)).rolling(4).mean().to_numpy()
+    p = pd.Series(d[s["inflation"]].to_numpy(float)).rolling(1 if s.get("infl") == "annual" else 4).mean().to_numpy()
     i = d[s["rate"]].to_numpy(float)
     return d, x, p - np.nanmean(p), i - p - np.nanmean(i - p), p, i
 
@@ -89,7 +90,7 @@ def _best(fn, start=(1.5, 0.5)):
 
 def _setup(df, s):
     d, x, p, r, plev, i = _series(df, s)
-    lam, mu = float_option(s, "lam", 0.5, "Weight"), float_option(s, "mu", 0.5, "Weight")
+    lam, mu = float_option(s, "lam", 0.5, "Weight"), float_option(s, "mu", 0.1, "Weight")
     bcal = float_option(s, "bcal", 0.1, "Sensitivity")
     if lam < 0 or mu <= 0 or bcal <= 0:
         raise OESError("Weights must be non-negative (the rate weight positive) and the sensitivity positive.")
@@ -172,7 +173,7 @@ def _multipliers(m, h):
 def _one(df, s, floor=None):
     d, x, p, r, lam, mu, bcal, m, pre, spec, notes = _setup(df, s)
     h = int_option(s, "horizon", 8, 2, 20, "Horizon")
-    pi_now = float(d[s["inflation"]].tail(4).mean())
+    pi_now = float(d[s["inflation"]].tail(1 if s.get("infl") == "annual" else 4).mean())
     x_now, i_now = float(x[-1]), float(d[s["rate"]].iloc[-1])
     return d, x, p, r, lam, mu, bcal, m, pre, spec, notes, h, pi_now, x_now, i_now
 
@@ -279,15 +280,15 @@ def opt_golden(df, s):
             path.append([len(path) + 1, lo, hi, hi - lo])
         return (lo + hi) / 2, n, path
 
-    def solve(mm, l, u, lo=1.0, hi=8.0):
+    def solve(mm, l, u, lo=0.0, hi=8.0):
         g = np.linspace(lo, hi, 71)
         k = int(np.argmin([fn1(a, mm, l, u) for a in g]))
         return golden(lambda a: fn1(a, mm, l, u), g[max(k - 1, 0)], g[min(k + 1, len(g) - 1)])[0]
 
-    g = np.linspace(1.0, 8.0, 71)
+    g = np.linspace(0.0, 8.0, 81)
     vals = [fn1(a) for a in g]
     k = int(np.argmin(vals))
-    best, n, path = golden(fn1, g[max(k - 1, 0)], g[min(k + 1, 70)])
+    best, n, path = golden(fn1, g[max(k - 1, 0)], g[min(k + 1, 80)])
     phi = np.array([best, fx])
     est = [table("Search result", ["Method", "Response to inflation", "Loss", "Evaluations"], [["Coarse grid", g[k], vals[k], len(g)], ["Golden section", best, fn1(best), n]]),
            table("First ten golden-section steps", ["Step", "Lower", "Upper", "Width"], path[:10])]
@@ -527,7 +528,7 @@ def opt_control(df, s):
 
 @register(MODELS, "opt_qp", G, "Quadratic programming: two instruments and two targets",
           [F("unemp", "Unemployment rate (or output gap)"), F("inflation", "Inflation (annualised, quarterly)"), F("rate", "Policy interest rate"), F("spending", "Government spending growth"),
-           F("activity", "The first variable is", "select", "unemp", [["unemp", "An unemployment rate"], ["gap", "An output gap"]]), F("time", "Date column", required=False),
+           F("activity", "The first variable is", "select", "unemp", [["unemp", "An unemployment rate"], ["gap", "An output gap"]]), F("time", "Date column", required=False), F("infl", "Inflation column is", "select", "quarterly", [["quarterly", "Quarterly, annualised"], ["annual", "Already a four-quarter rate"]]),
            F("target", "Inflation target", "num", 2), F("cost", "Cost of moving instruments", "num", 0.1), F("gmax", "Largest rise in spending growth", "num", 5),
            F("bcal", "Demand sensitivity to use if the data give the wrong sign", "num", 0.1), F("gcal", "Spending effect to use if the data give the wrong sign", "num", 0.05), F("horizon", "Horizon in quarters", "num", 8)])
 def opt_qp(df, s):
@@ -543,7 +544,7 @@ def opt_qp(df, s):
     A = np.array([[min(PC.b[1], 0.999), PC.b[2], 0], [0, IS.b[1], IS.b[2]], [0, 1, 0]])
     h = int_option(s, "horizon", 8, 2, 20, "Horizon")
     tgt, cost, gmax = float_option(s, "target", 2.0, "Target"), float_option(s, "cost", 0.1, "Cost"), float_option(s, "gmax", 5.0, "Limit")
-    base = np.array([float(d[s["inflation"]].tail(4).mean()) - tgt, float(x[-1])])
+    base = np.array([float(d[s["inflation"]].tail(1 if s.get("infl") == "annual" else 4).mean()) - tgt, float(x[-1])])
 
     def mult(bb, gg):
         out = []
@@ -976,9 +977,12 @@ for _m in MODELS:
     _m["name"] = _m["name"].removesuffix(" workflow")
     _m["guide"] = "optimisation-guide/%s.html" % _m["id"].removeprefix("opt_")
 
-_MAC = dict(unemp="unemp", inflation="inflation", rate="tbilrate", time="date")
+_MAC = dict(unemp="output_gap", inflation="inflation", rate="policy_rate", time="date", activity="gap", infl="annual")
 SPECS = {m: dict(_MAC) for m in ("opt_loss", "opt_zlb", "opt_soc", "opt_envelope", "opt_golden", "opt_gd", "opt_newton", "opt_bfgs", "opt_nm", "opt_frontier", "opt_lqr", "opt_control")}
-SPECS["opt_qp"] = dict(_MAC, spending="gov_growth")
+SPECS["opt_qp"] = dict(_MAC, spending="spending_growth")
+SPECS["opt_nm"] = dict(_MAC, floor=3, persist=0.9)
+SPECS["opt_zlb"] = dict(_MAC, shock=12)
+SPECS["opt_control"] = dict(_MAC, mu=0.5)
 SPECS["opt_lagrange"] = dict(y="gsp", public=["hwy", "water", "util"], controls=["pc", "emp"], unit="state")
 SPECS["opt_lp"] = SPECS["opt_dual"] = dict(name="item", benefit="people_helped", resources=["money", "space"], limits="12000, 400", minimum="minimum")
 SPECS["opt_integer"] = dict(name="project", benefit="benefit", cost="cost", budget=100)
@@ -987,3 +991,14 @@ SPECS["opt_barrier"] = dict(weight="weight", revenue="revenue", time="year")
 SPECS["opt_dp"] = dict(stock="stock", catch="catch", time="year")
 for _m in MODELS:
     _m["example"]["spec"] = dict(SPECS[_m["id"]])
+
+_SIM = "The example data are simulated (a textbook economy with known coefficients), so you can see the method work. Upload your own data to study a real economy."
+_NOTE = {m["id"]: _SIM for m in MODELS if SPECS[m["id"]].get("activity") == "gap"}
+_NOTE.update({k: "The example numbers are illustrative, not real data." for k in ("opt_lp", "opt_dual", "opt_integer", "opt_barrier")})
+_NOTE["opt_dp"] = "The example fishery data are simulated."
+for _m in MODELS:
+    if _m["id"] in _NOTE:
+        _m["example"]["note"] = _NOTE[_m["id"]]
+
+from .opt_explain import attach  # noqa: E402  - plain-language "why" and "answer" for every run
+attach(MODELS)
