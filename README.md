@@ -7,9 +7,13 @@ user's computer.
 
 **Use it:** <https://tuhingm.github.io/almamun/oes/>
 
-## Models (253)
+## Models (273)
 
-Every econometrics model (221) and every Statistics Division procedure (32) runs the full chain a paper reports, with every table labelled by its step: pre-tests, specification, estimation, diagnostics and robustness.
+Every econometrics model (241) and every Statistics Division procedure (32) runs the full chain a paper reports, with every table labelled by its step: pre-tests, specification, estimation, diagnostics and robustness.
+
+### Added in version 1.19 (policy optimisation, 20 models)
+
+Loss minimisation, second-order conditions, Lagrange and Kuhn-Tucker conditions, the envelope theorem, linear, integer, quadratic and nonlinear programming, duality, golden-section search, gradient descent, Newton, BFGS, Nelder-Mead, penalty and barrier methods, the policy frontier, dynamic programming, optimal control and the linear-quadratic regulator. Each runs all five steps and has a guide in `optimisation-guide/` on the website.
 
 ### Added in version 1.18 (50 workflows)
 
