@@ -414,7 +414,7 @@ def tvar_copula(df, spec):
                 ["High-regime share", f(hi_share, 3)], ["VAR lags", p], ["Control function", {"gaussian": "Gaussian copula", "hermite": "Gaussian copula + 2nd Hermite term", "none": "none (exogenous threshold)"}[kind]],
                 ["Akaike information criterion (log det form)", f(aic, 4)]]
     tabs = [table(f"Threshold and regimes ({zname}, contemporaneous)", ["Item", "Value"], thr_rows,
-                  f"Regime is high when {zname}(t) > threshold. The threshold minimises the total residual sum of squares over a grid between the {trim:.0%} and {1 - trim:.0%} quantiles; "
+                  f"Regime is high when {zname}(t) > threshold. The threshold minimizes the total residual sum of squares over a grid between the {trim:.0%} and {1 - trim:.0%} quantiles; "
                   "in each regime the copula control Phi^-1(F(z)) of the threshold variable enters as an extra regressor (ECB WP 3263)."),
             tests_table(rows_t, "Tests")]
     for nm, rg in zip(("Low", "High"), regs):

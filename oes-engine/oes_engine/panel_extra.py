@@ -538,7 +538,7 @@ def spatial(df, spec):
                   f"In the SAR and SDM the coefficient is not the marginal effect: LeSage and Pace effects, {Rs} draws from the estimated distribution.")]
     ch = [chart("Log-likelihood by spatial coefficient (SAR)", np.linspace(lo_b, hi_b, 40), [("Log-likelihood", [ (lambda r: -((n_obs / 2) * np.log(((lambda a, b_: (a - r * b_) @ (a - r * b_))(yv - Z @ np.linalg.lstsq(Z, yv, rcond=None)[0], Wy - Z @ np.linalg.lstsq(Z, Wy, rcond=None)[0])) / n_obs) - T * ld(r)) + const)(r) for r in np.linspace(lo_b, hi_b, 40)])], "rho", "Log-likelihood")]
     summary = [stat("Observations", n_obs), stat("Units", N), stat("Periods", T), stat("SAR rho", r_sar, 3), stat("SEM lambda", l_sem, 3), stat("Moran's I (residuals)", I_pool, 3)]
-    notes = ["Fixed effects are removed by two-way demeaning and the concentrated likelihood is maximised over the spatial coefficient (Lee and Yu 2010 style, without the bias correction). Standard errors come from the numerical Hessian."]
+    notes = ["Fixed effects are removed by two-way demeaning and the concentrated likelihood is maximized over the spatial coefficient (Lee and Yu 2010 style, without the bias correction). Standard errors come from the numerical Hessian."]
     return result("spatial", f"Spatial panel models: {y}", n_obs, summary, tabs, ch, notes)
 
 
@@ -1228,7 +1228,7 @@ def ife(df, spec):
     qbest = min(ic, key=lambda z: z[2])[0]
     cd0, ac0 = _pesaran_cd(res[0][1]); cdr, acr = _pesaran_cd(E)
     tabs.append(table("Choosing the number of factors (Bai-Ng IC_p1 on the residuals)", ["Factors", "Residual variance"] + [f"b({v})" for v in xs] + ["IC"],
-                      [[q, f(s2, 5)] + [f(res[q][0][j], 4) for j in range(k)] + [f"{c:.4f}" + (" *" if q == qbest else "")] for q, s2, c in ic], "* minimises the criterion. With no factors the estimator is the fixed-effects (two-way) regression."))
+                      [[q, f(s2, 5)] + [f(res[q][0][j], 4) for j in range(k)] + [f"{c:.4f}" + (" *" if q == qbest else "")] for q, s2, c in ic], "* minimizes the criterion. With no factors the estimator is the fixed-effects (two-way) regression."))
     tabs.append(table("Cross-section dependence of the residuals (Pesaran CD)", ["Model", "CD statistic", "p-value", "Mean |pairwise correlation|"],
                       ([["No factors", f(cd0, 2), f(2 * stats.norm.sf(abs(cd0)), 4), f(ac0, 3)]] + ([[f"{r} factor{'s' if r != 1 else ''}", f(cdr, 2), f(2 * stats.norm.sf(abs(cdr)), 4), f(acr, 3)]] if r > 0 else [])),
                       "H0: errors are cross-sectionally independent. The CD statistic is a signed average and can stay large when the remaining correlations are of mixed sign, so look at the mean absolute correlation too."))

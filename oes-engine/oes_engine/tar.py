@@ -4,7 +4,7 @@ threshold variable crosses an estimated threshold.
 y_t = x_t' b1 * 1(s_t <= g) + x_t' b2 * 1(s_t > g) + e_t,   s_t = y_{t-d} (SETAR) or another variable lagged d periods.
 
 With observations sorted by the threshold variable, every regime is a contiguous block, so the sum of squared residuals for all
-candidate thresholds comes from cumulative moments. The threshold is the minimiser. The null of linearity is tested with Hansen's
+candidate thresholds comes from cumulative moments. The threshold is the minimizer. The null of linearity is tested with Hansen's
 (1996) sup-F statistic and a fixed-regressor bootstrap, because the threshold is not identified under the null. The confidence
 interval for the threshold is the no-rejection region of the likelihood-ratio statistic (Hansen 2000); a second threshold is
 searched with the first held fixed and then the first is refined (Bai 1997).

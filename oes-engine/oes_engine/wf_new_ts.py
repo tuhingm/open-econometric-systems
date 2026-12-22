@@ -172,7 +172,7 @@ def svar_het(df, s):
 
 # ------------------------------------------------------------------ 12. non-Gaussian SVAR
 def _ica(U, starts=8, seed=0, nu=None):
-    """Independent-component SVAR: rotate the whitened residuals to maximise a Student-t pseudo likelihood."""
+    """Independent-component SVAR: rotate the whitened residuals to maximize a Student-t pseudo likelihood."""
     n = U.shape[1]
     L = _chol(U)
     W = U @ np.linalg.inv(L).T

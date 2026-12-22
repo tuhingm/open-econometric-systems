@@ -1,4 +1,4 @@
-"""Plain-language explanation of every policy-optimisation run: the question, why we optimise, and the answer."""
+"""Plain-language explanation of every policy-optimization run: the question, why we optimize, and the answer."""
 import numpy as np
 
 from . import opt_models as om
@@ -6,10 +6,10 @@ from . import opt_models as om
 RULE_WHY = ("A central bank that reacts too little lets inflation drift; one that reacts too much makes output and interest rates swing. "
             "The right strength of reaction cannot be read from a regression, because the regression describes what the bank did, not what it should do. ")
 
-# id: (the policy question, why we optimise and why with this method)
+# id: (the policy question, why we optimize and why with this method)
 WHY = {
  "opt_loss": ("Inflation is away from target today. By how much should the policy rate change?",
-              "Every rate change has a benefit (inflation closer to target) and a cost (output and rate movements). Optimisation finds the change where the last bit of benefit equals the last bit of cost. The loss is smooth and has no limits, so setting its slope to zero solves it exactly."),
+              "Every rate change has a benefit (inflation closer to target) and a cost (output and rate movements). Optimization finds the change where the last bit of benefit equals the last bit of cost. The loss is smooth and has no limits, so setting its slope to zero solves it exactly."),
  "opt_soc": ("We found a rule where the slope of the loss is zero. Is it really the best rule?",
              "A zero slope also occurs at a worst point or a saddle. The second-order condition checks that the loss curves upwards, so that moving away in any direction makes things worse. Do this before you recommend any optimum."),
  "opt_lagrange": ("The investment budget is fixed. How much should each type of public capital get?",
@@ -31,7 +31,7 @@ WHY = {
  "opt_golden": ("Only one coefficient of the rule is open: how strongly to react to inflation. What value is best?",
                 RULE_WHY + "With one unknown, golden-section search narrows the interval that holds the best value, using only the loss itself and no derivatives."),
  "opt_gd": ("How strongly should the policy rate react to inflation and to the output gap?",
-            RULE_WHY + "The loss has no formula you can solve by hand, so gradient descent starts from a guess and steps downhill until the slope is flat. It is the basic method behind most numerical optimisation."),
+            RULE_WHY + "The loss has no formula you can solve by hand, so gradient descent starts from a guess and steps downhill until the slope is flat. It is the basic method behind most numerical optimization."),
  "opt_newton": ("How strongly should the policy rate react to inflation and to the output gap?",
                 RULE_WHY + "Newton's method uses the curvature of the loss as well as its slope, so it reaches the best rule in a few steps where gradient descent needs many."),
  "opt_bfgs": ("Should the bank also move its rate gradually, keeping part of last quarter's rate?",
@@ -60,7 +60,7 @@ def _summ(r):
 
 
 def _historical(df, s, mid):
-    """Loss under the rule the data describe, with the same model and weights as the optimisation."""
+    """Loss under the rule the data describe, with the same model and weights as the optimization."""
     d, x, p, r, lam, mu, bcal, m = om._setup(df, s)[:8]
     t = np.arange(5, len(x))
     i = d[s["rate"]].to_numpy(float)
@@ -80,7 +80,7 @@ def _against(df, s, mid, best):
 
 
 def answer(mid, r, df, s):
-    """(what to do, what is gained by optimising)"""
+    """(what to do, what is gained by optimizing)"""
     u = _summ(r)
     if mid == "opt_loss":
         z = u["Optimal rate change"]
@@ -102,7 +102,7 @@ def answer(mid, r, df, s):
         return f"React by {u['Response to inflation']:.2f} points to each point of inflation, with the gap response fixed.", _against(df, s, mid, u["Loss"])
     if mid == "opt_bfgs":
         two, full = (row[1] for row in _rows(r, "Value of the extra term"))
-        return (f"Put a weight of {u['Smoothing']:.2f} on last quarter's rate, with responses of {u['Response to inflation']:.2f} to inflation and {_rows(r, 'Optimised rule with smoothing')[1][1]:.2f} to the gap.",
+        return (f"Put a weight of {u['Smoothing']:.2f} on last quarter's rate, with responses of {u['Response to inflation']:.2f} to inflation and {_rows(r, 'Optimized rule with smoothing')[1][1]:.2f} to the gap.",
                 f"Smoothing lowers the loss from {two:.3g} to {full:.3g}. " + _against(df, s, mid, full))
     if mid == "opt_nm":
         rows = _rows(r, "Rules with and without the floor")
@@ -170,6 +170,6 @@ def attach(models):
             r = _fn(df, s)
             what, gain = answer(_id, r, df, s)
             q, why = WHY[_id]
-            r["explain"] = [["The question", q], ["Why we optimise", why], ["The answer", what], ["What optimising gains", gain]]
+            r["explain"] = [["The question", q], ["Why we optimize", why], ["The answer", what], ["What optimizing gains", gain]]
             return r
         m["fn"] = run

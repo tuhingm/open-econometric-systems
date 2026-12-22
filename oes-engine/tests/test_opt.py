@@ -1,4 +1,4 @@
-"""The policy-optimisation models: every example runs all five steps, and key results match independent checks."""
+"""The policy-optimization models: every example runs all five steps, and key results match independent checks."""
 import pathlib
 import numpy as np
 import pytest
@@ -47,11 +47,11 @@ def test_integer_against_enumeration():
 @pytest.mark.parametrize("mid", [m["id"] for m in opt_models.MODELS])
 def test_explains_itself(mid):
     r = run(mid)
-    assert [k for k, _ in r["explain"]] == ["The question", "Why we optimise", "The answer", "What optimising gains"]
+    assert [k for k, _ in r["explain"]] == ["The question", "Why we optimize", "The answer", "What optimizing gains"]
     assert all(v and "nan" not in v.split() for _, v in r["explain"])
 
 
-def test_optimised_rule_beats_historical():
+def test_optimized_rule_beats_historical():
     r = run("opt_newton")
     hist, best = table(r, "Comparison with the rule that fits the historical data")["rows"]
     assert best[3] < 0.8 * hist[3]

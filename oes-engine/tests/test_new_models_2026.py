@@ -237,7 +237,7 @@ def test_fourier_adf_simulated_critical_values_match_enders_lee(trend, k, paper)
 
 @pytest.mark.parametrize("trend,paper", [(False, (10.35, 7.58, 6.35)), (True, (12.21, 9.14, 7.78))])
 def test_fourier_f_test_simulated_critical_values_match_enders_lee(trend, paper):
-    # Enders and Lee (2012), F test of the trigonometric terms at the SSR-minimising frequency, T = 100
+    # Enders and Lee (2012), F test of the trigonometric terms at the SSR-minimizing frequency, T = 100
     from oes_engine import ts_more
     _, F = ts_more.sim_fadf(100, 1, trend, 4000, np.random.default_rng(7))
     assert ts_more._cv(F, False) == pytest.approx(paper, rel=0.05)

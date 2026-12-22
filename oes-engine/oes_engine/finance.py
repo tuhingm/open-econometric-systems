@@ -336,7 +336,7 @@ def dcc(df, spec):
     return _r
 
 
-# ================================================================================================ portfolio optimisation
+# ================================================================================================ portfolio optimization
 def _shrink_cov(R, method):
     if method == "ledoit":
         from sklearn.covariance import ledoit_wolf
@@ -470,8 +470,8 @@ def portfolio(df, spec):
     cum = np.cumsum(np.column_stack([oos[k] for k, _ in kinds]), axis=0)
     kk = max(1, m // 400)
     ch.append(chart("Cumulative out-of-sample return", list(range(0, m, kk)), [(nm, cum[::kk, i]) for i, (_, nm) in enumerate(kinds)], "Out-of-sample period", "Cumulative return"))
-    return result("portfolio", "Portfolio optimisation and out-of-sample comparison", T, [stat("Periods", T), stat("Assets", n), stat("Max-Sharpe in-sample Sharpe", rows[2][-3], 3), stat("Max-Sharpe out-of-sample Sharpe", orows[2][3], 3)], tabs, ch,
-                  ["In-sample optimised portfolios overstate their performance: estimation error in the means is large, and the out-of-sample table is the honest comparison.",
+    return result("portfolio", "Portfolio optimization and out-of-sample comparison", T, [stat("Periods", T), stat("Assets", n), stat("Max-Sharpe in-sample Sharpe", rows[2][-3], 3), stat("Max-Sharpe out-of-sample Sharpe", orows[2][3], 3)], tabs, ch,
+                  ["In-sample optimized portfolios overstate their performance: estimation error in the means is large, and the out-of-sample table is the honest comparison.",
                    "Shrinking the covariance matrix (Ledoit and Wolf 2004) and holding the weights non-negative both reduce the damage from estimation error."])
 
 

@@ -347,7 +347,7 @@ def _tvecm_design(Yl, ect, p):
 
 
 def _sup_lm(D, Z, w, gammas):
-    """Hansen-Seo (2002) heteroskedasticity-robust LM statistic of equal coefficients in the two regimes, maximised over gamma."""
+    """Hansen-Seo (2002) heteroskedasticity-robust LM statistic of equal coefficients in the two regimes, maximized over gamma."""
     best = (-np.inf, None)
     k = Z.shape[1]
     for g in gammas:
@@ -461,7 +461,7 @@ def tar_coint(df, spec):
                                                 f"threshold gamma = {f(g_hat, 4)}; {boot} fixed-regressor bootstrap replications; trimming {trim}")],
                                       "Threshold VECM test",
                                       f"Cointegrating vector from Johansen: {y} - ({f(-beta[1], 4)}) {x}, normalised and demeaned. The statistic is the heteroskedasticity-robust "
-                                      "LM test of equal coefficients in the two regimes, maximised over gamma, with the p-value from Hansen and Seo's fixed-regressor bootstrap. "
+                                      "LM test of equal coefficients in the two regimes, maximized over gamma, with the p-value from Hansen and Seo's fixed-regressor bootstrap. "
                                       "The vector is held at the linear estimate, a common simplification of their joint grid over beta and gamma.")))
     tabs.append(W.step(3, table(f"Threshold VECM: regime 1 (error correction <= {f(g_hat, 3)}, {f(100 * d1.mean(), 1)}% of periods) and regime 2",
                                 ["Regressor", f"Delta {y}: regime 1", "s.e.", f"Delta {y}: regime 2", "s.e.", f"Delta {x}: regime 1", "s.e.", f"Delta {x}: regime 2", "s.e."], trow,

@@ -69,7 +69,7 @@ def test_catalog_covers_every_guide_page():
              "causal-inference-guide": {"did", "staggered", "its", "iv", "rdd", "scm", "gsc"},
              "ml-guide": {"lasso", "ridge", "enet", "rf", "xgb", "dml-plr", "dml-irm", "dml-iv", "causal-forest"},
              "bayesian-guide": {"bvar", "bayes-reg", "favar", "steady-state", "panel-var", "tvp-var", "sv-var", "mixed-frequency", "threshold-var"},
-             "optimisation-guide": {"loss", "soc", "lagrange", "zlb", "envelope", "lp", "dual", "integer", "qp", "nlp", "golden", "gd", "newton", "bfgs", "nm", "barrier", "frontier", "dp", "control", "lqr"},
+             "optimization-guide": {"loss", "soc", "lagrange", "zlb", "envelope", "lp", "dual", "integer", "qp", "nlp", "golden", "gd", "newton", "bfgs", "nm", "barrier", "frontier", "dp", "control", "lqr"},
              "markov-guide": {"ms-ar", "ms-regression", "ms-var", "ms-panel-var"}}
     guides = {m["guide"] for m in E.MODELS if m["guide"]}
     for folder, slugs in pages.items():

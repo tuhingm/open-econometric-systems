@@ -60,7 +60,7 @@ def classify(df, spec):
         pr = p >= c; tp = int(((pr) & (Y[te] == 1)).sum()); fp = int((pr & (Y[te] == 0)).sum()); fn = int((~pr & (Y[te] == 1)).sum()); tn = int((~pr & (Y[te] == 0)).sum())
         return [f(c, 3), tp, fp, fn, tn, f(tp / max(tp + fn, 1), 4), f(tn / max(tn + fp, 1), 4)]
     cm = table(f"Confusion matrix of the best model ({best}) at two cut-offs", ["Cut-off", "True positives", "False positives", "False negatives", "True negatives", "Sensitivity", "Specificity"], [conf(0.5), conf(cut)],
-               "The second row uses the cut-off that maximises sensitivity plus specificity (Youden's J) on the test set; choose the cut-off from the costs of the two kinds of error instead if you can.")
+               "The second row uses the cut-off that maximizes sensitivity plus specificity (Youden's J) on the test set; choose the cut-off from the costs of the two kinds of error instead if you can.")
     q = np.quantile(p, np.linspace(0, 1, 6)); q[-1] += 1e-9; cal = []
     for a, b in zip(q[:-1], q[1:]):
         k = (p >= a) & (p < b); cal.append([f"{a:.3f} to {min(b, 1):.3f}", int(k.sum()), f(float(p[k].mean()), 4), f(float(Y[te][k].mean()), 4)])
@@ -466,7 +466,7 @@ def nnet(df, spec):
     single = [rm(P[:, j]) for j in range(S)]
     arch = lambda hh: "(" + ", ".join(str(v) for v in hh) + ")"
     ctab = table("Architecture and penalty chosen by 3-fold cross-validation (training sample)", ["Hidden layers", "L2 penalty (alpha)", "CV RMSE", "Chosen"], [[arch(g[0]), f(g[1], 3), f(cvr[j], 4), "yes" if j == best else ""] for j, g in enumerate(grid)],
-                 "ReLU units, Adam optimiser, 15% of each training sample held back for early stopping (patience 25 epochs). Inputs and the outcome are standardised.")
+                 "ReLU units, Adam optimizer, 15% of each training sample held back for early stopping (patience 25 epochs). Inputs and the outcome are standardised.")
     etab = table("Out-of-sample accuracy", ["Model", "Test RMSE", "Test R-squared"], [[f"Neural network, ensemble of {S}", f(rm(ens), 4), f(r2(ens), 4)], ["Neural network, single (mean over the seeds)", f(float(np.mean(single)), 4), f(float(np.mean([r2(P[:, j]) for j in range(S)])), 4)],
                  ["Neural network, single (worst and best seed)", f"{max(single):.4f} / {min(single):.4f}", ""], ["OLS", f(rm(ols), 4), f(r2(ols), 4)], ["Random forest", f(rm(rf), 4), f(r2(rf), 4)]],
                  f"Test set: {'the last' if ts else 'a random'} {int(round(share * 100))}% ({len(te)} observations). The spread across seeds is the instability of a single network; the ensemble averages it away.")

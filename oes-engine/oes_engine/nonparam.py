@@ -129,7 +129,7 @@ def kernreg(df, spec):
                       "The effective number of parameters of the smoother is the trace of its hat matrix. A lower CV error means better prediction of held-out points."))
     j = int(np.nanargmin(sc))
     tabs.append(table("Bandwidth", ["Quantity", "Value"], [["Selected bandwidth h", float(h)], ["Chosen by", "user" if bw not in (None, "") else "least-squares cross-validation"], ["Rule-of-thumb bandwidth (1.06 s n^-1/5)", float(base)],
-                                                         ["CV minimiser on the grid", float(grid[j])], ["Smallest bandwidth tried", float(grid[0])], ["Largest bandwidth tried", float(grid[-1])], ["Residual standard deviation", float(np.sqrt(s2))],
+                                                         ["CV minimizer on the grid", float(grid[j])], ["Smallest bandwidth tried", float(grid[0])], ["Largest bandwidth tried", float(grid[-1])], ["Residual standard deviation", float(np.sqrt(s2))],
                                                          ["R-squared (in sample)", float(1 - res @ res / np.sum((y - y.mean()) ** 2))]],
                       "A selected bandwidth at either end of the grid means the search should be widened."))
     # linearity test: Hardle-Mammen wild bootstrap with bias-matched statistic

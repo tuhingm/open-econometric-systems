@@ -111,7 +111,7 @@ class KRLSRegressor:
 
     @staticmethod
     def _lambda_search(d, U, Uty, n):
-        """Golden-section search for the leave-one-out minimiser between the bounds of _bounds."""
+        """Golden-section search for the leave-one-out minimizer between the bounds of _bounds."""
         lo, up = KRLSRegressor._bounds(d, n)
         tol = 1e-3 * n
         x1, x2 = lo + 0.381966 * (up - lo), up - 0.381966 * (up - lo)

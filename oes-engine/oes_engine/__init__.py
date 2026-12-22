@@ -684,7 +684,7 @@ MODELS += [
                  sel("identification", "Identification", [["maxshare", "Maximum variance share (Uhlig; Francis et al.)"], ["longrun", "Long-run restriction (Blanchard-Quah)"],
                                                           ["news", "News shock: max share, no impact effect (Barsky-Sims)"]], "maxshare"),
                  sel("cumulate", "Target in growth rates: shares of its level", [["yes", "Yes"], ["no", "No"]], "yes"),
-                 num("share_horizon", "Horizon of the maximised share", 40),
+                 num("share_horizon", "Horizon of the maximized share", 40),
                  sel("transform", "Transformation", [["levels", "Levels (as given)"], ["diff", "First differences"]], "levels"),
                  num("lags", "VAR lags (blank = by the criterion)", ""), num("max_lags", "Maximum lag", 8), sel("ic", "Lag selection", [["aic", "AIC"], ["bic", "BIC"], ["hqic", "HQIC"]], "aic"),
                  num("horizon", "Horizon", 40), num("boot", "Bootstrap replications", 200), sel("level", "Confidence band", [["90", "90%"], ["95", "95%"], ["68", "68%"]], "90")],
@@ -941,7 +941,7 @@ MODELS += [
     dict(id="dcc", group="Finance", name="Dynamic conditional correlation (DCC-GARCH)", guide="finance-guide/dcc.html", fn=finance.dcc,
          fields=[cols("y", "Return series (2 to 5)"), TIME],
          example=dict(file=FI + "crspday.csv", spec=dict(y=["ibm", "ge", "mobil"], time="date"))),
-    dict(id="portfolio", group="Finance", name="Portfolio optimisation: minimum variance, maximum Sharpe, risk parity", guide="finance-guide/portfolio.html", fn=finance.portfolio,
+    dict(id="portfolio", group="Finance", name="Portfolio optimization: minimum variance, maximum Sharpe, risk parity", guide="finance-guide/portfolio.html", fn=finance.portfolio,
          fields=[cols("assets", "Asset returns (at least 3)"), TIME,
                  sel("objective", "Strategy whose weights get a bootstrap interval", [["maxsharpe", "Maximum Sharpe ratio"], ["minvar", "Minimum variance"], ["riskparity", "Risk parity"], ["equal", "Equal weights"]], "maxsharpe"),
                  sel("long_only", "Positions", [["yes", "Long only"], ["no", "Short positions allowed"]], "yes"), sel("shrink", "Covariance matrix", [["ledoit", "Ledoit-Wolf shrinkage"], ["none", "Sample covariance"]], "ledoit"),
@@ -966,7 +966,7 @@ MODELS += [
          example=dict(file=PR + "ricefarms.csv", spec=dict(y="goutput", x=["size", "seed", "urea", "totlabor"], group="region"))),
     dict(id="dea", group="Productivity and spatial", name="Data envelopment analysis: efficiency scores and peers", guide="productivity-guide/dea.html", fn=productivity.dea,
          fields=[cols("inputs", "Inputs"), cols("outputs", "Outputs"), col("label", "Unit name (optional)", required=False),
-                 sel("orientation", "Orientation", [["input", "Input (minimise inputs)"], ["output", "Output (maximise outputs)"]], "input"),
+                 sel("orientation", "Orientation", [["input", "Input (minimize inputs)"], ["output", "Output (maximize outputs)"]], "input"),
                  sel("super", "Super-efficiency ranking", [["no", "No"], ["yes", "Yes"]], "no")],
          example=dict(file=PR + "produc_1986.csv", spec=dict(inputs=["pc", "emp"], outputs=["gsp"], label="state", super="yes"))),
     dict(id="malmquist", group="Productivity and spatial", name="Malmquist productivity index: catch-up and frontier shift", guide="productivity-guide/malmquist.html", fn=productivity.malmquist,
@@ -1030,7 +1030,7 @@ for _mod in (wf_new_causal, wf_new_ts, wf_new_fin, wf_new_dist, wf_new_ml):   # 
     for _m in _mod.MODELS:
         _m["example"]["spec"] = dict(_NEW_SPECS[_m["id"]])
         MODELS.append(_m)
-MODELS.extend(opt_models.MODELS)   # classical policy-optimisation workflows
+MODELS.extend(opt_models.MODELS)   # classical policy-optimization workflows
 STAT_MODELS = stat_registry.build(col, cols, num, sel)       # the Statistics Division: its own page, registered like every other model
 STAT_GROUPS = stat_registry.STAT_GROUPS
 for _m in STAT_MODELS:                                     # Statistics Division procedures with the full chain added

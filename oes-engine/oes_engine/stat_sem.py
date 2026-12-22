@@ -287,7 +287,7 @@ def sem(df, spec):
                ["SRMR", f(srmr, 4), None, "below 0.08 is good"],
                ["Log-likelihood", f(loglik, 3), None, ""], ["AIC", f(aic, 3), None, ""], ["BIC", f(bic, 3), None, ""],
                ["Free parameters", q, None, ""],
-               ["Optimiser converged", "yes" if res.success else "no", None, f"gradient norm {np.linalg.norm(mdl.grad(th, Sm, ldS)):.2e}"],
+               ["Optimizer converged", "yes" if res.success else "no", None, f"gradient norm {np.linalg.norm(mdl.grad(th, Sm, ldS)):.2e}"],
                ["Negative variance (Heywood case)", len(neg), None, ", ".join(neg) if neg else "none"],
                ["Information matrix positive definite", "yes" if info_ok else "no", None, "the standard errors need this"]]
     tabs.append(tests_table(fitrows, "Model fit"))
@@ -340,7 +340,7 @@ def sem(df, spec):
     notes = [f"{n} observations, {p} observed variables, {mdl.m} latent variable(s), {len(reg)} regression path(s)"
              + (f"; {dropped} row(s) with missing values were dropped." if dropped else "."),
              "Maximum-likelihood estimation (multivariate normal) in RAM form; standard errors from the expected information matrix; "
-             "the chi-square uses N times the minimised fit function (as lavaan does by default).",
+             "the chi-square uses N times the minimized fit function (as lavaan does by default).",
              "Exogenous latent variables covary freely; exogenous observed predictors have free variances and covariances."]
     summary = [stat("Chi-square", chi, 3), stat("df", int(dfm)), stat("CFI", cfi, 4), stat("RMSEA", est, 4) if est is not None else stat("Parameters", q),
                stat("SRMR", srmr, 4)]

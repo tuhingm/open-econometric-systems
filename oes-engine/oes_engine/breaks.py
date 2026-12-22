@@ -221,6 +221,6 @@ def breaks(df, spec):
     summary = [stat("Observations", T), stat("Regressors changing (incl. constant)", q), stat("Trimming", eps, 2), stat("Minimum regime length", h),
                stat("Maximum breaks", M), stat("Breaks selected", chosen), stat("BIC chooses", n_bic), stat("Sequential chooses", seq_n)]
     notes = ["All coefficients are allowed to change at every break (pure structural change). Regimes must contain at least " + str(h) + " observations.",
-             "The break dates are the global least-squares minimisers, found by dynamic programming. Different selection rules can give different numbers of breaks; BIC tends to be cautious, and the sequential test is the most common in applied work.",
+             "The break dates are the global least-squares minimizers, found by dynamic programming. Different selection rules can give different numbers of breaks; BIC tends to be cautious, and the sequential test is the most common in applied work.",
              "The tests assume serially uncorrelated errors with a common variance across regimes. If the errors are autocorrelated, add lags of the dependent variable as regressors or interpret the tests with care."]
     return result("bp", f"Structural breaks: {y}", T, summary, tabs, charts, notes)

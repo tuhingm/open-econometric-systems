@@ -74,7 +74,7 @@ def blp(df, spec):
     pk = int(np.argmax(np.abs(m)))
     summary = [stat("Observations", len(d)), stat("Horizons", H), stat("Smoothness tau", tau, 4), stat("Peak posterior response", m[pk], 4), stat("Peak at horizon", int(hs[pk]))]
     notes = ["Bayesian local projections (Miranda-Agrippino and Ricco 2021; Barnichon and Brownlees 2019): one regression per horizon with the current value of the response variable and the contemporaneous controls (ordered before the shock) and lags, "
-             "then a random-walk prior across horizons. The tightness is chosen by maximising the marginal likelihood unless given."]
+             "then a random-walk prior across horizons. The tightness is chosen by maximizing the marginal likelihood unless given."]
     return result("blp", f"Bayesian local projections: {y} on {shock}", len(d), summary, tabs, ch, notes)
 
 

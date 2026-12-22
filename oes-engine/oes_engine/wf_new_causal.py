@@ -526,7 +526,7 @@ def bunching(df, s):
         aic.append([p, f(out.sum() * np.log(e @ e / out.sum()) + 2 * (p + 1), 3)])
     spec = table("Polynomial order: AIC outside the window", ["Order", "AIC"], aic, f"Used: order {order}.")
     main = coef_table(["Excess mass (observations)", "Normalised excess mass b", "Elasticity of taxable income"], est, se, "Bunching estimates", dist="z",
-                      note=f"Elasticity uses the kink formula with net-of-tax rates {1 - t0:g} and {1 - t1:g}. It abstracts from optimisation frictions.")
+                      note=f"Elasticity uses the kink formula with net-of-tax rates {1 - t0:g} and {1 - t1:g}. It abstracts from optimization frictions.")
     res = (cnt - cf)[out]
     X2 = float(np.sum(res ** 2 / np.maximum(cf[out], 1)))
     df_ = int(out.sum() - order - 1)

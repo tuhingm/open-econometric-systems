@@ -1,4 +1,4 @@
-"""Twenty classical policy-optimisation workflows: data checks, specification, solution, optimality diagnostics, robustness."""
+"""Twenty classical policy-optimization workflows: data checks, specification, solution, optimality diagnostics, robustness."""
 import itertools
 
 import numpy as np
@@ -10,7 +10,7 @@ from .wf_core import descriptives
 from .wf_kit import F, Fit, add_const, boot_se, data, paper, register, robust_table
 
 MODELS = []
-G = "Policy optimisation"
+G = "Policy optimization"
 
 MACRO = [F("unemp", "Unemployment rate (or output gap)"), F("inflation", "Inflation (annualised, quarterly)"), F("rate", "Policy interest rate"),
          F("activity", "The first variable is", "select", "unemp", [["unemp", "An unemployment rate"], ["gap", "An output gap"]]),
@@ -127,7 +127,7 @@ def _macro_robust(x, p, r, m, lam, mu, bcal, solve):
 
 def _opt_table(m, phi, lam, mu, names=("Response to inflation", "Response to the gap")):
     v = _moments(m, phi)
-    return table("Optimised policy", ["Quantity", "Value"], [[n, phi[j]] for j, n in enumerate(names)] + [["Loss", _loss(m, phi, lam, mu)], ["Var(inflation)", v["var_pi"]],
+    return table("Optimized policy", ["Quantity", "Value"], [[n, phi[j]] for j, n in enumerate(names)] + [["Loss", _loss(m, phi, lam, mu)], ["Var(inflation)", v["var_pi"]],
                  ["Var(gap)", v["var_x"]], ["Var(rate)", v["var_i"]], ["Largest eigenvalue modulus", v["rho"]]])
 
 
@@ -159,7 +159,7 @@ def _current_rule(m, x, p, i, lam, mu, phi):
     hist = Fit(i[t] - np.nanmean(i[t]), add_const(p[t], x[t]), hac=4)
     old = hist.b[1:]
     return table("Comparison with the rule that fits the historical data", ["Rule", "Inflation response", "Gap response", "Loss"],
-                 [["Historical (OLS)", old[0], old[1], _loss(m, old, lam, mu) if _moments(m, old) else "unstable"], ["Optimised", phi[0], phi[1], _loss(m, phi, lam, mu)]])
+                 [["Historical (OLS)", old[0], old[1], _loss(m, old, lam, mu) if _moments(m, old) else "unstable"], ["Optimized", phi[0], phi[1], _loss(m, phi, lam, mu)]])
 
 
 # ------------------------------------------------------------------ effects of a sustained rate change (used by 1, 4)
@@ -178,7 +178,7 @@ def _one(df, s, floor=None):
     return d, x, p, r, lam, mu, bcal, m, pre, spec, notes, h, pi_now, x_now, i_now
 
 
-@register(MODELS, "opt_loss", G, "Unconstrained optimisation: the central bank's loss function", MACRO + [F("target", "Inflation target", "num", 2), F("horizon", "Horizon in quarters", "num", 8)])
+@register(MODELS, "opt_loss", G, "Unconstrained optimization: the central bank's loss function", MACRO + [F("target", "Inflation target", "num", 2), F("horizon", "Horizon in quarters", "num", 8)])
 def opt_loss(df, s):
     d, x, p, r, lam, mu, bcal, m, pre, spec, notes, h, pi_now, x_now, i_now = _one(df, s)
     tgt = float_option(s, "target", 2.0, "Target")
@@ -257,7 +257,7 @@ def opt_envelope(df, s):
     ls = [lam * k for k in (0.25, 0.5, 1, 1.5, 2, 3)]
     vals = [V(l) for l in ls]
     extra = table("Value function", ["lambda", "Best loss", "Envelope approximation"], [[l, v, V(lam) + env * (l - lam)] for l, v in zip(ls, vals)])
-    diag = tests_table([["dV/dlambda, numerical", f(num, 6), None, "re-optimising"], ["dV/dlambda, envelope theorem = var(gap)", f(env, 6), None, "no re-optimising"], ["Difference", f(num - env, 8), None, ""]], "Envelope theorem check")
+    diag = tests_table([["dV/dlambda, numerical", f(num, 6), None, "re-optimizing"], ["dV/dlambda, envelope theorem = var(gap)", f(env, 6), None, "no re-optimizing"], ["Difference", f(num - env, 8), None, ""]], "Envelope theorem check")
     return _rule_paper("opt_envelope", "Envelope theorem", d, x, p, r, lam, mu, bcal, m, pre, spec, notes, phi, fn, [extra], [diag], [stat("dV/dlambda", env)],
                        charts=[chart("Best loss by weight on the gap", ls, [("Best loss", vals)], "lambda", "Loss")])
 
@@ -339,7 +339,7 @@ def _algo(mid, title, method, df, s):
                        charts=[chart("Loss by iteration", list(range(k)), [("Loss", [q[1] for q in path[:k]])], "Iteration", "Loss"), _surface_chart(fn, phi)])
 
 
-@register(MODELS, "opt_gd", G, "Gradient descent: optimising a policy rule", MACRO)
+@register(MODELS, "opt_gd", G, "Gradient descent: optimizing a policy rule", MACRO)
 def opt_gd(df, s):
     return _algo("opt_gd", "Gradient descent", "gradient", df, s)
 
@@ -365,7 +365,7 @@ def opt_bfgs(df, s):
     two = _best(lambda z: _loss(m, z, lam, mu, nu))
     pure = optimize.minimize(fn3, [1.5, 0.5, 0.0], method="BFGS")
     v = _moments(m, phi)
-    est = [table("Optimised rule with smoothing", ["Quantity", "Value"], [["Response to inflation", phi[0]], ["Response to the gap", phi[1]], ["Weight on last period's rate", phi[2]], ["Loss", best.fun], ["Var(change in rate)", v["var_di"]]]),
+    est = [table("Optimized rule with smoothing", ["Quantity", "Value"], [["Response to inflation", phi[0]], ["Response to the gap", phi[1]], ["Weight on last period's rate", phi[2]], ["Loss", best.fun], ["Var(change in rate)", v["var_di"]]]),
            table("Value of the extra term", ["Rule", "Loss"], [["Two coefficients", two[1]], ["With smoothing", best.fun]]),
            table("BFGS alone from (1.5, 0.5, 0)", ["Iterations", "Function evaluations", "Loss"], [[int(pure.nit), int(pure.nfev), pure.fun]])]
     rob = _macro_robust(x, p, r, m, lam, mu, bcal, lambda mm, l, u: solve3(mm, l, u)[0].x[0]) + [("No penalty on rate changes", lambda: (float(solve3(m, lam, mu, 0.0)[0].x[0]), None))]
@@ -419,7 +419,7 @@ def opt_nm(df, s):
                  [chart("Simulated loss around the optimum", list(g), [("Loss", [sim([a, res.x[1]], m, e0, lam, mu, depth) for a in g])], "Response to inflation", "Loss")], notes)
 
 
-@register(MODELS, "opt_frontier", G, "Multi-objective optimisation: the inflation-output frontier", MACRO)
+@register(MODELS, "opt_frontier", G, "Multi-objective optimization: the inflation-output frontier", MACRO)
 def opt_frontier(df, s):
     d, x, p, r, lam, mu, bcal, m, pre, spec, notes = _setup(df, s)
     lams = [0.1, 0.25, 0.5, 1.0, 2.0, 4.0]
@@ -470,7 +470,7 @@ def opt_lqr(df, s):
     simple = _best(lambda z: _loss(m, z, lam, mu))[0]
     est = [table("Optimal feedback rule: i = sum of coefficient x state", ["State", "Coefficient"], [["Inflation", g[0]], ["Gap", g[1]], ["Gap, one quarter earlier", g[2]]]),
            table("Riccati matrix", ["", "Inflation", "Gap", "Gap(-1)"], [[n] + list(P[j]) for j, n in enumerate(["Inflation", "Gap", "Gap(-1)"])]),
-           table("Against the best two-variable rule", ["Rule", "Inflation", "Gap"], [["Linear-quadratic optimum", g[0], g[1]], ["Optimised simple rule (long-run loss)", simple[0], simple[1]]])]
+           table("Against the best two-variable rule", ["Rule", "Inflation", "Gap"], [["Linear-quadratic optimum", g[0], g[1]], ["Optimized simple rule (long-run loss)", simple[0], simple[1]]])]
     K = g - np.array([1.0, 0, 0])
     res = np.max(np.abs(np.diag([1.0, lam, 0]) + beta * Acl.T @ P @ Acl + mu * np.outer(g, g) - P))
     diag = tests_table([["Bellman equation residual", f(res, 8), None, "should be near zero"], ["Largest closed-loop eigenvalue modulus", f(max(abs(np.linalg.eigvals(Acl))), 4), None, "below 1 is stable"],
@@ -675,7 +675,7 @@ def _lp_paper(mid, title, df, s, dual_focus):
     low = r.lower.marginals
     used = A @ z
     pre = [descriptives(d, [s["benefit"]] + res), table("Feasibility of the minimums", ["Resource", "Needed by the minimums", "Limit"], [[v, (A @ mins)[k], lim[k]] for k, v in enumerate(res)])]
-    spec = table("The programme", ["Item", "Benefit"] + res + ["Minimum"], [[n, c[j]] + list(A[:, j]) + [mins[j]] for j, n in enumerate(names)], "Maximise total benefit subject to the limits: " + ", ".join(f"{v} <= {lim[k]:g}" for k, v in enumerate(res)))
+    spec = table("The programme", ["Item", "Benefit"] + res + ["Minimum"], [[n, c[j]] + list(A[:, j]) + [mins[j]] for j, n in enumerate(names)], "Maximize total benefit subject to the limits: " + ", ".join(f"{v} <= {lim[k]:g}" for k, v in enumerate(res)))
     primal = table("Optimal quantities", ["Item", "Quantity", "Benefit", "Reduced cost"], [[n, z[j], c[j] * z[j], low[j]] for j, n in enumerate(names)], f"Total benefit {val:,.4g}.")
     shadow = table("Shadow prices", ["Resource", "Used", "Limit", "Binding", "Gain from one more unit"], [[v, used[k], lim[k], "yes" if abs(used[k] - lim[k]) < 1e-6 else "no", price[k]] for k, v in enumerate(res)])
     y = np.maximum(price, 0)
@@ -791,7 +791,7 @@ def opt_nlp(df, s):
     pre = [descriptives(d, [s[k] for k in keys])]
     spec = coef_table(["Constant", "log output", "log output squared / 2", "log(labour price / fuel price)", "log(capital price / fuel price)"], fit.b, fit.se, "Cost function (price homogeneity imposed)", dist="z",
                       note=f"Implied cost shares: labour {aL:.3f}, capital {aK:.3f}, fuel {aF:.3f}.")
-    est = table("Cost-minimising inputs for the median plant", ["Input", "No cap", "With fuel cap", "Change (%)"], [[n, x0[j], x1[j], 100 * (x1[j] / x0[j] - 1)] for j, n in enumerate(["Labour", "Capital", "Fuel"])] + [["Total cost", C0, C1, 100 * (C1 / C0 - 1)]])
+    est = table("Cost-minimizing inputs for the median plant", ["Input", "No cap", "With fuel cap", "Change (%)"], [[n, x0[j], x1[j], 100 * (x1[j] / x0[j] - 1)] for j, n in enumerate(["Labour", "Capital", "Fuel"])] + [["Total cost", C0, C1, 100 * (C1 / C0 - 1)]])
     pol = table("Price instrument with the same effect", ["Quantity", "Value"], [["Fuel tax per unit", tax], ["As a share of the fuel price", tax / price[2]]])
     xt = al / (price + np.array([0, 0, tax]))
     xt = xt * np.exp(al @ np.log(x0 / xt))
@@ -975,7 +975,7 @@ def opt_dp(df, s):
 
 for _m in MODELS:
     _m["name"] = _m["name"].removesuffix(" workflow")
-    _m["guide"] = "optimisation-guide/%s.html" % _m["id"].removeprefix("opt_")
+    _m["guide"] = "optimization-guide/%s.html" % _m["id"].removeprefix("opt_")
 
 _MAC = dict(unemp="output_gap", inflation="inflation", rate="policy_rate", time="date", activity="gap", infl="annual")
 SPECS = {m: dict(_MAC) for m in ("opt_loss", "opt_zlb", "opt_soc", "opt_envelope", "opt_golden", "opt_gd", "opt_newton", "opt_bfgs", "opt_nm", "opt_frontier", "opt_lqr", "opt_control")}

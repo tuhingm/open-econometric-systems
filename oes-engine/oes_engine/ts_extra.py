@@ -212,7 +212,7 @@ def _fit_garch(r, vol, dist):
         if best is None or o.fun < best.fun:
             best = o
     if best is None or best.fun >= 1e9:
-        raise OESError("The likelihood could not be maximised for this specification.")
+        raise OESError("The likelihood could not be maximized for this specification.")
     th = x0.copy(); th[free] = best.x
     try:
         H = _hessian(obj, best.x); V = np.linalg.inv(H); se = np.sqrt(np.clip(np.diag(V), 0, None)); se[~np.isfinite(se)] = np.nan
@@ -239,7 +239,7 @@ def garch(df, spec):
     r = d[y].to_numpy(float); n = len(r)
     if n < 150:
         raise OESError("GARCH models need at least 150 observations.")
-    scale = float(r.std()); rs = r / scale if scale > 0 else r      # fit on a standardised scale for stable optimisation
+    scale = float(r.std()); rs = r / scale if scale > 0 else r      # fit on a standardised scale for stable optimization
     # tests for ARCH effects
     e0 = rs - rs.mean()
     arch_rows = [test_row(f"ARCH LM ({L} lags)", *het_arch(e0, nlags=L)[:2], "H0: no ARCH effects") for L in (1, 3, 6, 12)]
@@ -1177,7 +1177,7 @@ def factors(df, spec):
     if r > N - 1:
         raise OESError("The number of factors must be smaller than the number of variables.")
     tabs = [table("Number of factors (Bai-Ng criteria)", ["Factors k", "Residual variance V(k)", "IC_p1", "IC_p2", "IC_p3", "Eigenvalue of k-th factor", "Cumulative % of variance"], rows,
-                  f"Select the k that minimises each criterion. Selected: IC_p1 = {sel_[1][0]}, IC_p2 = {sel_[2][0]}, IC_p3 = {sel_[3][0]}. Kaiser rule (eigenvalue > 1): {int((ev > 1).sum())} factors. Variables are standardised.")]
+                  f"Select the k that minimizes each criterion. Selected: IC_p1 = {sel_[1][0]}, IC_p2 = {sel_[2][0]}, IC_p3 = {sel_[3][0]}. Kaiser rule (eigenvalue > 1): {int((ev > 1).sum())} factors. Variables are standardised.")]
     F = np.sqrt(T) * U[:, :r]; L = Z.T @ F / T; fit = F @ L.T
     r2 = 1 - ((Z - fit) ** 2).sum(0) / (Z ** 2).sum(0)
     lrows = [[xs[j]] + [f(L[j, i], 3) for i in range(r)] + [f(r2[j], 3)] for j in range(N)]

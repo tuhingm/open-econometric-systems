@@ -674,7 +674,7 @@ def early_warning(df, s):
     auc = _auc(y, p)
     main = [coef_table(["Constant"] + xs, b, np.sqrt(np.diag(Vc)), "Pooled logit early-warning model", dist="z", note="Standard errors clustered by country."),
             table("Average marginal effects", ["Variable", "Effect on crisis probability"], [[v, f(m_, 5)] for v, m_ in zip(xs, me)]),
-            table("Signals at the usefulness-maximising threshold", ["Outcome", "Signal", "No signal"], tab, f"Threshold {cut:.4f}, usefulness {use:.4f}, AUROC {auc:.4f}.")]
+            table("Signals at the usefulness-maximizing threshold", ["Outcome", "Signal", "No signal"], tab, f"Threshold {cut:.4f}, usefulness {use:.4f}, AUROC {auc:.4f}.")]
     yrs = sorted(d[t].unique())
     mid = yrs[int(len(yrs) * 0.6)]
     tr, te = (d[t] <= mid).to_numpy(), (d[t] > mid).to_numpy()

@@ -315,7 +315,7 @@ def maxshare_svar(df, spec):
     maxl = int_option(spec, "max_lags", 8, 1, 24, "Maximum lag")
     ic = spec.get("ic", "aic") or "aic"
     H = int_option(spec, "horizon", 40, 4, 80, "Horizon")
-    kshare = int_option(spec, "share_horizon", 40, 1, 200, "Horizon of the maximised variance share")
+    kshare = int_option(spec, "share_horizon", 40, 1, 200, "Horizon of the maximized variance share")
     B = int_option(spec, "boot", 200, 50, 2000, "Bootstrap replications")
     level = _band_level(spec)
     Y = d[names].to_numpy(float)
@@ -395,7 +395,7 @@ def maxshare_svar(df, spec):
         c = cum and i == 0
         srows.append([f"{nm} (level)" if c else nm] + [f(100 * _fev_share(Psi, b, Sigma, i, h, c), 2) for h in fh])
     tabs.append(W.step(3, table("Share of forecast-error variance explained by the identified shock (%)", ["Variable"] + [f"h = {h}" for h in fh], srows,
-                                "Point estimates. " + (f"The share of {target} at horizon {kshare} is the quantity the max-share method maximises." if method != "longrun" else ""))))
+                                "Point estimates. " + (f"The share of {target} at horizon {kshare} is the quantity the max-share method maximizes." if method != "longrun" else ""))))
     if method == "longrun":
         LR = np.linalg.inv(np.eye(n) - sum(A)) @ b
         tabs.append(W.step(3, table("Long-run effect of the identified shock", ["Variable", "Long-run effect"], [[nm, f(LR[i])] for i, nm in enumerate(names)],

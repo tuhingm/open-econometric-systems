@@ -2,7 +2,7 @@
 
 PCA, exploratory factor analysis (maximum likelihood with varimax, promax and oblimin rotations), confirmatory factor analysis
 (maximum likelihood covariance structure), linear discriminant analysis, canonical correlation analysis and correspondence
-analysis. All decompositions are written out with NumPy; optimisation uses SciPy's L-BFGS-B and BFGS."""
+analysis. All decompositions are written out with NumPy; optimization uses SciPy's L-BFGS-B and BFGS."""
 import re
 
 import numpy as np
@@ -121,7 +121,7 @@ def pca(df, spec):
               chart("Component scores: PC1 against PC2", sc1, [("PC2", sc2)], "PC1", "PC2", kind="scatter"),
               chart("Cumulative variance explained (%)", [f"PC{i + 1}" for i in range(p)], [("Cumulative %", cum * 100)], "Component", "%", kind="bar")]
     notes = [f"{n} observations, {p} variables, {basis} matrix" + (f"; {dropped} row(s) with missing values were dropped." if dropped else "."),
-             "Components are linear combinations of the variables that successively maximise variance subject to orthogonality. Standardise (correlation basis) when the variables have different units."]
+             "Components are linear combinations of the variables that successively maximize variance subject to orthogonality. Standardise (correlation basis) when the variables have different units."]
     summary = [stat("PC1 variance %", ratio[0] * 100, 3), stat("Cumulative % (retained)", cum[k - 1] * 100, 3), stat("Components retained", k), stat("KMO", _kmo(np.corrcoef(X, rowvar=False))[0], 3) if basis == "correlation" else stat("Variables", p)]
     return result("stat_pca", "Principal component analysis (PCA)", n, summary, tabs, charts, notes)
 
@@ -317,7 +317,7 @@ def efa(df, spec):
     chb, dfb, pb = _bartlett_sphericity(R, n)
     fit.append(["Bartlett's test of sphericity", f(chb, 4), f(pb, 6), "H0: the correlation matrix is the identity"])
     fit.append(["Heywood case (uniqueness at the lower bound)", int((psi <= 0.0051).sum()), None, "a boundary solution; too many factors or too few variables per factor" if (psi <= 0.0051).any() else "none"])
-    fit.append(["Optimiser converged", "yes" if ok else "no", None, ""])
+    fit.append(["Optimizer converged", "yes" if ok else "no", None, ""])
     tabs.append(tests_table(fit, "Model fit and diagnostics"))
     k_pa = int(np.sum(ev > pa))
     tabs.append(table("Eigenvalues of the correlation matrix and parallel analysis", ["Component", "Eigenvalue", "Parallel-analysis 95th pct."], [[i + 1, f(ev[i], 4), f(pa[i], 4)] for i in range(p)], f"Parallel analysis suggests {k_pa} factor(s); the Kaiser rule suggests {int((ev > 1).sum())}."))
@@ -556,7 +556,7 @@ def cfa(df, spec):
                ["RMSEA (90% CI)", f(est, 4), None, f"[{lo:.4f}, {hi:.4f}]; below 0.08 acceptable, below 0.05 good" if est is not None else ""],
                ["SRMR", f(srmr, 4), None, "below 0.08 is good"],
                ["Log-likelihood", f(loglik, 3), None, ""], ["AIC", f(aic, 3), None, ""], ["BIC", f(bic, 3), None, ""],
-               ["Free parameters", q, None, ""], ["Optimiser converged", "yes" if res.success else "no", None, f"{res.nit} iterations; gradient norm {np.linalg.norm(mdl.grad(th, S)):.2e}"],
+               ["Free parameters", q, None, ""], ["Optimizer converged", "yes" if res.success else "no", None, f"{res.nit} iterations; gradient norm {np.linalg.norm(mdl.grad(th, S)):.2e}"],
                ["Negative error variance (Heywood case)", int((np.array(ub) < 0).sum()), None, "a negative unique variance signals misspecification or a small sample" if (np.array(ub) < 0).any() else "none"],
                ["Information matrix positive definite", "yes" if info_ok else "no", None, "the standard errors need this"]]
     t_fit = tests_table(fitrows, "Model fit")
@@ -567,7 +567,7 @@ def cfa(df, spec):
     charts = [chart("Standardised loadings", [order[i] for i in range(p)], [("Standardised loading", [float(stdL[i][mdl.pattern[i]][0]) for i in range(p)])], "Indicator", "Loading", kind="bar"),
               chart("Observed and model-implied variances", order, [("Observed", np.diag(S)), ("Model-implied", np.diag(Sg))], "Indicator", "Variance", kind="bar")]
     notes = [f"{n} observations, {p} indicators, {mdl.k} factor(s)" + (f"; {dropped} row(s) with missing values were dropped." if dropped else "."),
-             "Maximum-likelihood estimation assumes multivariate normal indicators. Standard errors come from the expected information matrix; the chi-square uses N times the minimised fit function.",
+             "Maximum-likelihood estimation assumes multivariate normal indicators. Standard errors come from the expected information matrix; the chi-square uses N times the minimized fit function.",
              "Each indicator loads on one factor and error variances are uncorrelated (simple structure)."]
     summary = [stat("Chi-square", chi, 3), stat("df", int(dfm)), stat("CFI", cfi, 4), stat("RMSEA", est, 4) if est is not None else stat("Factors", mdl.k), stat("SRMR", srmr, 4)]
     return result("stat_cfa", "Confirmatory factor analysis (CFA)", n, summary, tabs, charts, notes)

@@ -101,7 +101,7 @@ def _sfa_fit(y, X, Z, dist, sgn):
         if best is not None and best.success:
             break
     if best is None or best.fun >= 1e11:
-        raise OESError("The stochastic frontier likelihood could not be maximised; try another distribution or fewer inputs.")
+        raise OESError("The stochastic frontier likelihood could not be maximized; try another distribution or fewer inputs.")
     ll_ols = float(np.sum(stats.norm.logpdf(y - X @ b0, scale=np.sqrt(np.mean((y - X @ b0) ** 2)))))
     return best, b0, ll_ols
 

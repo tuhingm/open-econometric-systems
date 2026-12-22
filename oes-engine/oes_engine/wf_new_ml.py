@@ -716,7 +716,7 @@ def lpdid(df, s):
 
 # ------------------------------------------------------------------ 50. policy learning
 def _tree(X, G, depth, q=16):
-    """Exact search over depth-1 or depth-2 trees maximising the summed doubly robust gain from treating."""
+    """Exact search over depth-1 or depth-2 trees maximizing the summed doubly robust gain from treating."""
     def leaf(m):
         v = G[m].sum()
         return max(v, 0.0), ("treat" if v > 0 else "do not treat")

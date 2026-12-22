@@ -654,7 +654,7 @@ def _gsc(P, G, rmax=4):
 
 
 def _synth_weights(y1, Y0):
-    """Nonnegative weights summing to one that minimise ||y1 - Y0 w||, via NNLS with a heavily weighted adding-up row."""
+    """Nonnegative weights summing to one that minimize ||y1 - Y0 w||, via NNLS with a heavily weighted adding-up row."""
     from scipy.optimize import nnls
     k = 1e3 * max(1.0, float(np.abs(Y0).max()))
     A = np.vstack([Y0, k * np.ones((1, Y0.shape[1]))])
