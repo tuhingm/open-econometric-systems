@@ -43,7 +43,7 @@ def classify(df, spec):
     from sklearn.preprocessing import StandardScaler
     n_est = int_option(spec, "n_estimators", 200, 50, 2000, "Number of trees")
     models = {"Logit": make_pipeline(StandardScaler(), LogisticRegression(C=1e6, max_iter=2000)),
-              "L1 logit (LASSO)": make_pipeline(StandardScaler(), LogisticRegressionCV(cv=5, penalty="l1", solver="liblinear", Cs=10, max_iter=1000, scoring="neg_log_loss")),
+              "L1 logit (LASSO)": make_pipeline(StandardScaler(), LogisticRegressionCV(cv=5, penalty="l1", solver="liblinear", Cs=10, random_state=0, max_iter=1000, scoring="neg_log_loss")),
               "Random forest": RandomForestClassifier(n_estimators=n_est, min_samples_leaf=5, max_features="sqrt", random_state=0, n_jobs=1),
               "Gradient boosting": GradientBoostingClassifier(n_estimators=n_est, learning_rate=0.05, max_depth=3, subsample=0.8, random_state=0)}
     prob, rows, fitted = {}, [], {}

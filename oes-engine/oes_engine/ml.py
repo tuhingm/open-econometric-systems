@@ -207,7 +207,7 @@ def _learners(binary, trees):
     from sklearn.ensemble import RandomForestRegressor, RandomForestClassifier
     rf = dict(min_samples_leaf=5, max_features=0.5, random_state=0, n_jobs=1, n_estimators=trees)
     return {"lasso": dict(reg=make_pipeline(StandardScaler(), LassoCV(cv=5, n_alphas=50, random_state=0, max_iter=5000, tol=1e-3)),
-                          clf=make_pipeline(StandardScaler(), LogisticRegressionCV(cv=5, penalty="l1", solver="liblinear", Cs=10, max_iter=1000))),
+                          clf=make_pipeline(StandardScaler(), LogisticRegressionCV(cv=5, penalty="l1", solver="liblinear", Cs=10, random_state=0, max_iter=1000))),
             "rf": dict(reg=RandomForestRegressor(**rf), clf=RandomForestClassifier(**rf))}
 
 

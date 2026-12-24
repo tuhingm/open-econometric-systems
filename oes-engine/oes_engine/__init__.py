@@ -13,6 +13,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
+from . import core as _core
 from . import bayes, bayes_extra, bayes_more, breaks, causal, causal_extra, lp, markov, micro, ml, panel, pthreshold, pvar, smooth, statespace_var, svar, tar, timeseries, ts_extra
 from . import panel_extra, ml_extra
 from . import panel_more, ts_more
@@ -41,7 +42,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.19.1"
+__version__ = "1.20.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -1130,6 +1131,20 @@ def _isnum(s):
         return False
 
 
+def _equations(out, log):
+    """Coefficients and covariance of the reported equations, for tests of restrictions on the page."""
+    eq = []
+    for t in out.get("tables", []):
+        if t["title"].startswith("Step ") or "comparison" in t["title"].lower() or len(eq) >= 8:
+            continue
+        num = {str(q[0]): q[1] for q in t["rows"] if len(q) > 2 and isinstance(q[1], (int, float))}
+        for c in log:
+            if c["title"] == t["title"] and set(c["names"]) <= set(num) and len(num) - len(c["names"]) <= 2 and len(set(c["names"])) == len(c["names"]) and all(abs(num[n] - v) <= 1e-5 * max(1, abs(v)) for n, v in zip(c["names"], c["b"])):
+                eq.append({"title": t["title"], "names": c["names"], "b": [float("%.12g" % v) for v in c["b"]], "V": [[float("%.12g" % v) for v in w] for w in c["V"]], "dist": c["dist"], "df": c["df"]})
+                break
+    return eq
+
+
 # entry point ----------------------------------------------------------------------------------------------------
 def run(model_id, csv_text, spec=None):
     warnings.simplefilter("ignore")
@@ -1153,9 +1168,10 @@ def run(model_id, csv_text, spec=None):
             if k in spec and spec[k] not in (None, ""):
                 spec[k] = int(spec[k])
         tok = start_test_log()
+        ctok = _core._COEFS.set([])
         _fitstats.take_offer()
         try:
-            with _fitstats.capture() as fits:
+            with _fitstats.capture() as fits, _core.keep_matrices():
                 out = m["fn"](df, spec)
             try:
                 _fitstats.add_fit_output(out, fits, m, spec)
@@ -1165,8 +1181,14 @@ def run(model_id, csv_text, spec=None):
             del fits
         finally:
             tlog = stop_test_log(tok)
+            clog = _core._COEFS.get() or []
+            _core._COEFS.reset(ctok)
         out["guide"] = m["guide"]
         out["engine"] = __version__
+        try:
+            out["equations"] = _equations(out, clog)
+        except Exception:  # an extra only
+            pass
         enrich(m, spec, None if m.get("nodata") and "_" in df.columns else df, out, tlog)
         return _clean(out)
     except OESError as e:
