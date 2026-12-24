@@ -75,9 +75,10 @@ def test_catalog_covers_every_guide_page():
     for folder, slugs in pages.items():
         for s in slugs:
             assert f"{folder}/{s}.html" in guides, f"{folder}/{s}.html has no OES model"
-    assert len(E.MODELS) == 241                                  # econometrics models (the statistics division is separate)
+    assert len(E.MODELS) == 246                                  # econometrics models (the statistics division is separate)
     from oes_engine.wf_new_specs import SPECS                        # the 50 newest workflows have no guide page yet
-    assert all(m["guide"] for m in E.MODELS if m["id"] not in SPECS)   # every other model links to one
+    NEW = {"varsel", "saturation", "x11", "figarch", "prophet"}         # tools added later, without a guide page
+    assert all(m["guide"] for m in E.MODELS if m["id"] not in SPECS and m["id"] not in NEW)   # every other model links to one
     json.dumps(E.catalog())
 
 
