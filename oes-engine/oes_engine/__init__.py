@@ -35,7 +35,7 @@ from . import ecb_methods
 from . import wf_upgrade_ecb
 from . import wf_new_causal, wf_new_ts, wf_new_fin, wf_new_dist, wf_new_ml
 from .wf_new_specs import SPECS as _NEW_SPECS
-from . import opt_models, wf_select
+from . import opt_models, wf_select, wf_x11
 from . import finance, nonparam, productivity
 from . import stat_registry
 from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
@@ -43,7 +43,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.21.0"
+__version__ = "1.22.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -1045,6 +1045,12 @@ MODELS.append(dict(id="saturation", group="Time series", name="Indicator saturat
                            sel("kind", "Look for", [["both", "Outliers and shifts"], ["iis", "Outliers (impulses)"], ["sis", "Shifts (steps)"]], "both"),
                            num("ar", "Lags of the dependent variable", 0), num("alpha", "Significance level (blank = 1 / number of indicators)", "")],
                    example=dict(file=TS + "yield.csv", spec=dict(y="inflation", x=["unemployment"], time="date", kind="both", ar=1))))
+MODELS.append(dict(id="x11", group="Time series", name="Seasonal adjustment (X-11 method with calendar effects)", guide="", fn=wf_x11.x11,
+                   fields=[col("y", "Series"), TIME, num("period", "Seasonal period (12 monthly, 4 quarterly)", 12), sel("mode", "Decomposition", wf_x11.MODES, "auto"),
+                           sel("calendar", "Calendar effects (need dates)", wf_x11.CALENDAR, "auto"), sel("seasonal", "Seasonal filter", wf_x11.FILTERS, "auto"),
+                           sel("trend", "Henderson trend filter", [["auto", "Automatic (I/C ratio)"], ["5", "5 terms"], ["7", "7 terms"], ["9", "9 terms"], ["13", "13 terms"], ["23", "23 terms"]], "auto"),
+                           num("ahead", "Forecasts used to extend the series", 12), num("lower", "Lower sigma limit for extremes", 1.5), num("upper", "Upper sigma limit for extremes", 2.5)],
+                   example=dict(file="bayesian-guide/examples/airline.csv", spec=dict(y="passengers", time="month", period=12, mode="auto", calendar="auto", seasonal="auto", trend="auto", ahead=12))))
 MODELS.extend(opt_models.MODELS)   # classical policy-optimization workflows
 STAT_MODELS = stat_registry.build(col, cols, num, sel)       # the Statistics Division: its own page, registered like every other model
 STAT_GROUPS = stat_registry.STAT_GROUPS
