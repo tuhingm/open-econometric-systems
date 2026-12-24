@@ -35,7 +35,7 @@ from . import ecb_methods
 from . import wf_upgrade_ecb
 from . import wf_new_causal, wf_new_ts, wf_new_fin, wf_new_dist, wf_new_ml
 from .wf_new_specs import SPECS as _NEW_SPECS
-from . import opt_models, wf_select, wf_x11
+from . import opt_models, wf_figarch, wf_prophet, wf_select, wf_x11
 from . import finance, nonparam, productivity
 from . import stat_registry
 from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
@@ -43,7 +43,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.22.0"
+__version__ = "1.23.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -1051,6 +1051,16 @@ MODELS.append(dict(id="x11", group="Time series", name="Seasonal adjustment (X-1
                            sel("trend", "Henderson trend filter", [["auto", "Automatic (I/C ratio)"], ["5", "5 terms"], ["7", "7 terms"], ["9", "9 terms"], ["13", "13 terms"], ["23", "23 terms"]], "auto"),
                            num("ahead", "Forecasts used to extend the series", 12), num("lower", "Lower sigma limit for extremes", 1.5), num("upper", "Upper sigma limit for extremes", 2.5)],
                    example=dict(file="bayesian-guide/examples/airline.csv", spec=dict(y="passengers", time="month", period=12, mode="auto", calendar="auto", seasonal="auto", trend="auto", ahead=12))))
+MODELS.append(dict(id="figarch", group="Time series", name="FIGARCH: long memory in volatility", guide="", fn=wf_figarch.figarch,
+                   fields=[col("y", "Return series"), TIME, sel("model", "Reported model", [["fi1", "FIGARCH(1,d,1)"], ["fib", "FIGARCH(1,d,0)"], ["fi0", "FIGARCH(0,d,0)"], ["igarch", "IGARCH(1,1)"], ["garch", "GARCH(1,1)"], ["best", "Lowest BIC"]], "fi1"),
+                           sel("dist", "Distribution of the errors", [["t", "Student t"], ["normal", "Normal"]], "t"), num("ahead", "Forecast horizon", 20), num("trunc", "Lags in the variance", 1000)],
+                   example=dict(file=OX + "crspday.csv", spec=dict(y="crsp", time="date", model="fi1", dist="t", ahead=20, trunc=1000))))
+MODELS.append(dict(id="prophet", group="Time series", name="Prophet-type forecasting (trend changes, seasonality, Easter)", guide="", fn=wf_prophet.prophet,
+                   fields=[col("y", "Series"), TIME, num("ahead", "Forecast horizon (blank = chosen from the dates)", ""), sel("mode", "Seasonal form", wf_prophet.MODES, "auto"),
+                           sel("growth", "Trend", [["linear", "Linear with changes"], ["flat", "Constant"]], "linear"), num("tau", "Flexibility of the trend (blank = chosen by cross-validation)", ""),
+                           num("changes", "Possible trend changes", 25), sel("easter", "Easter effect (needs dates)", [["no", "No"], ["yes", "Yes"]], "no"), cols("x", "Regressors (optional; no forecast beyond the sample)", required=False),
+                           num("period", "Seasonal period (blank = chosen from the dates)", ""), num("folds", "Cross-validation origins", 5), num("seed", "Random seed", 0)],
+                   example=dict(file="bayesian-guide/examples/airline.csv", spec=dict(y="passengers", time="month", ahead=12, mode="auto", growth="linear", changes=25, easter="yes", folds=5, seed=0))))
 MODELS.extend(opt_models.MODELS)   # classical policy-optimization workflows
 STAT_MODELS = stat_registry.build(col, cols, num, sel)       # the Statistics Division: its own page, registered like every other model
 STAT_GROUPS = stat_registry.STAT_GROUPS
@@ -1069,7 +1079,7 @@ def packages(model_id):
     return ["scikit-learn", "xgboost"] if model_id == "xgb" else ["scikit-learn"]
 
 
-SLOW = {"saturation", "opt_nm", "opt_bfgs", "opt_dp", "opt_frontier", "svar_het", "svar_ica", "svar_hist", "garch_midas", "covar", "did_imputation", "mte", "bunching", "forecast_race", "qrf", "conformal", "prodfn", "markup", "policy_tree", "mcs", "svr", "krls", "dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial", "qardl", "qq"}
+SLOW = {"saturation", "figarch", "prophet", "opt_nm", "opt_bfgs", "opt_dp", "opt_frontier", "svar_het", "svar_ica", "svar_hist", "garch_midas", "covar", "did_imputation", "mte", "bunching", "forecast_race", "qrf", "conformal", "prodfn", "markup", "policy_tree", "mcs", "svr", "krls", "dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial", "qardl", "qq"}
 
 
 def catalog(division="econometrics"):
