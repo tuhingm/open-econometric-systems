@@ -8,6 +8,7 @@ and in the browser under Pyodide. Entry points:
     prepare(df, ops)                -> data frame after the data operations (lags, differences, logs, growth, sample)
 """
 import json
+import re
 import warnings
 
 import numpy as np
@@ -34,7 +35,7 @@ from . import ecb_methods
 from . import wf_upgrade_ecb
 from . import wf_new_causal, wf_new_ts, wf_new_fin, wf_new_dist, wf_new_ml
 from .wf_new_specs import SPECS as _NEW_SPECS
-from . import opt_models
+from . import opt_models, wf_select
 from . import finance, nonparam, productivity
 from . import stat_registry
 from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
@@ -42,7 +43,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.20.0"
+__version__ = "1.21.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -1031,6 +1032,19 @@ for _mod in (wf_new_causal, wf_new_ts, wf_new_fin, wf_new_dist, wf_new_ml):   # 
     for _m in _mod.MODELS:
         _m["example"]["spec"] = dict(_NEW_SPECS[_m["id"]])
         MODELS.append(_m)
+MODELS.append(dict(id="varsel", group="Time series", name="Automatic variable selection (GETS, stepwise, all subsets)", guide="", fn=wf_select.varsel,
+                   fields=[col("y", "Dependent variable"), cols("x", "Candidate variables"), cols("keep", "Variables always kept (optional)", required=False), TIME,
+                           sel("method", "Method", wf_select.METHODS, "gets"), num("alpha", "Significance level to stay in the model", 0.05),
+                           sel("ic", "Information criterion", [["bic", "BIC"], ["aic", "AIC"], ["hqic", "HQIC"]], "bic"),
+                           sel("cov", "Standard errors", [["nonrobust", "Conventional"], ["HC1", "Robust HC1"], ["HC3", "Robust HC3"], ["HAC", "Newey-West HAC"]], "HC1"),
+                           num("hac_lags", "HAC lags", 4), num("boot", "Bootstrap resamples", 100), num("seed", "Random seed", 0)],
+                   example=dict(file=MLD + "wage2.csv", spec=dict(y="lwage", x=["hours", "IQ", "KWW", "educ", "exper", "tenure", "age", "married", "black", "south", "urban", "sibs", "brthord", "meduc", "feduc"],
+                                                                  method="gets", alpha=0.05, cov="HC1", boot=100))))
+MODELS.append(dict(id="saturation", group="Time series", name="Indicator saturation (outliers and shifts of unknown date)", guide="", fn=wf_select.saturation,
+                   fields=[col("y", "Series or dependent variable"), cols("x", "Regressors (optional)", required=False), dict(TIME, required=True),
+                           sel("kind", "Look for", [["both", "Outliers and shifts"], ["iis", "Outliers (impulses)"], ["sis", "Shifts (steps)"]], "both"),
+                           num("ar", "Lags of the dependent variable", 0), num("alpha", "Significance level (blank = 1 / number of indicators)", "")],
+                   example=dict(file=TS + "yield.csv", spec=dict(y="inflation", x=["unemployment"], time="date", kind="both", ar=1))))
 MODELS.extend(opt_models.MODELS)   # classical policy-optimization workflows
 STAT_MODELS = stat_registry.build(col, cols, num, sel)       # the Statistics Division: its own page, registered like every other model
 STAT_GROUPS = stat_registry.STAT_GROUPS
@@ -1049,7 +1063,7 @@ def packages(model_id):
     return ["scikit-learn", "xgboost"] if model_id == "xgb" else ["scikit-learn"]
 
 
-SLOW = {"opt_nm", "opt_bfgs", "opt_dp", "opt_frontier", "svar_het", "svar_ica", "svar_hist", "garch_midas", "covar", "did_imputation", "mte", "bunching", "forecast_race", "qrf", "conformal", "prodfn", "markup", "policy_tree", "mcs", "svr", "krls", "dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial", "qardl", "qq"}
+SLOW = {"saturation", "opt_nm", "opt_bfgs", "opt_dp", "opt_frontier", "svar_het", "svar_ica", "svar_hist", "garch_midas", "covar", "did_imputation", "mte", "bunching", "forecast_race", "qrf", "conformal", "prodfn", "markup", "policy_tree", "mcs", "svr", "krls", "dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial", "qardl", "qq"}
 
 
 def catalog(division="econometrics"):
@@ -1135,12 +1149,13 @@ def _equations(out, log):
     """Coefficients and covariance of the reported equations, for tests of restrictions on the page."""
     eq = []
     for t in out.get("tables", []):
-        if t["title"].startswith("Step ") or "comparison" in t["title"].lower() or len(eq) >= 8:
+        name = re.sub(r"^Step 3, [^:]*: ", "", t["title"])
+        if name.startswith("Step ") or "comparison" in name.lower() or len(eq) >= 8:
             continue
         num = {str(q[0]): q[1] for q in t["rows"] if len(q) > 2 and isinstance(q[1], (int, float))}
         for c in log:
-            if c["title"] == t["title"] and set(c["names"]) <= set(num) and len(num) - len(c["names"]) <= 2 and len(set(c["names"])) == len(c["names"]) and all(abs(num[n] - v) <= 1e-5 * max(1, abs(v)) for n, v in zip(c["names"], c["b"])):
-                eq.append({"title": t["title"], "names": c["names"], "b": [float("%.12g" % v) for v in c["b"]], "V": [[float("%.12g" % v) for v in w] for w in c["V"]], "dist": c["dist"], "df": c["df"]})
+            if c["title"] == name and set(c["names"]) <= set(num) and len(num) - len(c["names"]) <= 2 and len(set(c["names"])) == len(c["names"]) and all(abs(num[n] - v) <= 1e-5 * max(1, abs(v)) for n, v in zip(c["names"], c["b"])):
+                eq.append({"title": name, "names": c["names"], "b": [float("%.12g" % v) for v in c["b"]], "V": [[float("%.12g" % v) for v in w] for w in c["V"]], "dist": c["dist"], "df": c["df"]})
                 break
     return eq
 
