@@ -291,23 +291,24 @@ def _cd(W):
     """Pesaran (2004/2015) CD test on a T x N wide array (NaN allowed). Returns CD, p, mean |rho|."""
     A = np.asarray(W, float)
     N = A.shape[1]
-    s, sabs, npairs = 0.0, 0.0, 0
     M = ~np.isnan(A)
-    for i in range(N - 1):
-        for j in range(i + 1, N):
-            m = M[:, i] & M[:, j]
-            Tij = int(m.sum())
-            if Tij < 3:
-                continue
-            a, b = A[m, i], A[m, j]
-            a, b = a - a.mean(), b - b.mean()
-            den = math.sqrt(float(a @ a) * float(b @ b))
-            if den == 0:
-                continue
-            r = float(a @ b) / den
-            s += math.sqrt(Tij) * r
-            sabs += abs(r)
-            npairs += 1
+    cnt = M.sum(0)
+    Z = np.where(M, A - np.where(M, A, 0.0).sum(0) / np.maximum(cnt, 1), 0.0)      # centered first, for accuracy
+    M = M.astype(float)
+    Z2 = Z * Z
+    s, sabs, npairs = 0.0, 0.0, 0
+    for lo in range(0, N - 1, 400):                                                # blocks of units keep the memory small
+        hi = min(lo + 400, N - 1)
+        n = M[:, lo:hi].T @ M                                                      # periods that units i and j share
+        nn = np.maximum(n, 1.0)
+        si, sj = Z[:, lo:hi].T @ M, M[:, lo:hi].T @ Z                              # sums over the shared periods
+        ri, rj = Z2[:, lo:hi].T @ M, M[:, lo:hi].T @ Z2
+        vi, vj = ri - si * si / nn, rj - sj * sj / nn
+        ok = (np.arange(N)[None, :] > np.arange(lo, hi)[:, None]) & (n >= 3) & (vi > 1e-12 * ri) & (vj > 1e-12 * rj)
+        r = (Z[:, lo:hi].T @ Z - si * sj / nn)[ok] / np.sqrt(vi[ok] * vj[ok])
+        s += float((np.sqrt(n[ok]) * r).sum())
+        sabs += float(np.abs(r).sum())
+        npairs += int(ok.sum())
     if npairs == 0:
         return None, None, None
     cd = math.sqrt(2.0 / (N * (N - 1))) * s
