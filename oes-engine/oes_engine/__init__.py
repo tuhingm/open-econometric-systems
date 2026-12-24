@@ -585,7 +585,7 @@ MODELS += [
                  cols("xalt", "Alternative-specific variables (cost, time)", required=False), cols("xcase", "Case-specific variables (income, age)", required=False),
                  sel("model", "Model", [["clogit", "Conditional logit"], ["mixed", "Mixed logit (random coefficients)"]], "clogit"),
                  cols("random", "Variables with random coefficients (mixed logit)", required=False), num("draws", "Draws per person (mixed logit)", 100),
-                 sel("asc", "Alternative-specific constants", [["yes", "Yes"], ["no", "No"]], "yes"), col("base", "Base alternative (blank = first)", required=False),
+                 sel("asc", "Alternative-specific constants", [["yes", "Yes"], ["no", "No"]], "yes"), txt("base", "Base alternative, such as car (blank = first)"),
                  col("numeraire", "Variable to divide by (willingness to pay)", required=False)],
          example=dict(file=ME + "travel_mode.csv", spec=dict(y="choice", id="id", alt="alt", xalt=["ttme", "invc", "invt", "gc"], xcase=[], model="clogit", asc="yes", base="car", numeraire="invc")),
          check=dict(table=0, row=0, col=1)),
