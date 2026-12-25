@@ -70,7 +70,7 @@ groups have their own guides on the website, [Bayesian Guide](https://tuhingm.gi
 [Markov-Switching Guide](https://tuhingm.github.io/almamun/markov-guide/): one page per model, with pre-estimation tests,
 estimation, convergence and regime checks, diagnostics, robustness and text for the paper.
 
-DSGE models run in Dynare, not in the browser: the **DSGE Lab** (<https://tuhingm.github.io/almamun/oes/dsge/>) sends a `.mod` file to the `oes-dynare` service (GNU Octave + Dynare, see `oes-dynare/README.md`).
+DSGE models run in Dynare, not in the browser: the **DSGE Lab** (<https://tuhingm.github.io/almamun/oes/dsge/>) sends a `.mod` file to a separate Dynare service (GNU Octave + Dynare), which is not part of this repository.
 
 ## How it works
 
@@ -134,6 +134,6 @@ Copyright (C) 2026 Tuhin G. M. Al Mamun.
 
 OES, except its DSGE part, is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It comes without any warranty. See [LICENSE](LICENSE). If you run a modified version for others over a network, you must offer them its source code.
 
-The DSGE part (`oes-dynare/`, and the DSGE Lab, Model Maker and HANK Lab on the website) is all rights reserved: see [oes-dynare/LICENSE](oes-dynare/LICENSE).
+The DSGE part (the DSGE Lab, Model Maker and HANK Lab on the website, and their services) is not in this repository and is all rights reserved: see [its notice](https://tuhingm.github.io/almamun/oes/dsge/LICENSE).
 
 Third-party libraries and datasets keep their own licenses. The results you obtain with OES are yours. Please cite OES when you publish them.
