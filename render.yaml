@@ -20,5 +20,7 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     envVars:
+      - key: OES_DYNARE_TIMEOUT      # the free plan has a slow processor
+        value: "240"
       - key: OES_ALLOWED_ORIGINS
         value: https://tuhingm.github.io
