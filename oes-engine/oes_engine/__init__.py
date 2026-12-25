@@ -35,6 +35,7 @@ from . import wf9_ts
 from . import wf9_macro
 from . import wf9_panel
 from . import wf9_causal
+from . import wf9_micro
 from . import finance, nonparam, productivity
 from . import stat_registry
 from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
@@ -42,7 +43,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.20.0"
+__version__ = "1.21.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -1164,6 +1165,53 @@ MODELS += [
                  cols("controls", "Exogenous controls", required=False), num("boot", "Bootstrap draws (split-sample IV)", 100), num("seed", "Random seed", 1995)],
          example=dict(file=CI + "card_schooling.csv", spec=dict(y="lwage", endogenous="educ", instruments=["nearc4", "nearc2"], interact_with=["region66", "momdad14"],
                                                               controls=["exper", "expersq", "black", "smsa", "south", "smsa66"], boot=100))),
+    # ---- batch 4 of the nine-stage workflows (2026-12): sensitivity, heterogeneity, trade, decompositions, limited dependent variables
+    dict(id="pexo_iv", group="Causal inference", name="Plausibly exogenous IV and omitted-variable sensitivity workflow (Conley-Hansen-Rossi, Oster, Cinelli-Hazlett)", guide="causal-inference-guide/plausibly-exogenous.html", fn=wf9_micro.pexo_iv,
+         fields=[col("y", "Outcome"), col("treatment", "Treatment"), col("instrument", "Instrument"), cols("x", "Controls", required=False), col("benchmark", "Benchmark covariate for the bounds (one of the controls)", required=False),
+                 num("gamma_max", "Largest direct effect of the instrument (blank = half the reduced form)", ""), num("rmax_factor", "Oster Rmax as a multiple of R2", 1.3), num("scale", "Divide the outcome by", 1), num("seed", "Random seed", 2012)],
+         example=dict(file=CI + "pension_401k.csv", spec=dict(y="net_tfa", treatment="p401", instrument="e401", x=["inc", "age", "fsize", "educ", "marr", "twoearn", "db", "pira", "hown"], benchmark="inc", scale=1000, rmax_factor=1.3))),
+    dict(id="mte", group="Causal inference", name="Marginal treatment effects workflow (local IV, ATE/ATT/ATU, policy-relevant effects)", guide="causal-inference-guide/marginal-treatment-effects.html", fn=wf9_micro.mte,
+         fields=[col("y", "Outcome"), col("treatment", "Treatment (0/1, or a variable with a threshold)"), num("threshold", "Threshold that defines treatment (blank if 0/1)", ""), cols("instruments", "Instruments"),
+                 cols("x", "Controls", required=False), cols("categorical", "Categorical controls", required=False), num("degree", "Degree of the polynomial in P", 2), num("trim", "Trim the propensity score at this tail share", 0.01),
+                 num("shift", "Policy: rise in every propensity score", 0.05), num("boot", "Bootstrap draws", 100), num("seed", "Random seed", 2011)],
+         example=dict(file=CI + "card_schooling.csv", spec=dict(y="lwage", treatment="educ", threshold=13, instruments=["nearc4", "nearc2"], x=["black", "smsa", "smsa66", "south66", "momdad14", "sinmom14", "age76"],
+                                                              categorical=["region66"], degree=2, trim=0.01, shift=0.05, boot=100))),
+    dict(id="ascm", group="Causal inference", name="Augmented synthetic control with staggered adoption workflow (partial pooling, ridge augmentation, jackknife)", guide="causal-inference-guide/augmented-synthetic-control.html", fn=wf9_micro.ascm,
+         fields=[col("y", "Outcome"), UNIT, PTIME, col("treatment", "Treatment indicator (0/1, stays on once adopted)"), num("horizon", "Periods after adoption", 10),
+                 txt("nu", "Pooling nu (blank or auto = Ben-Michael et al. rule)", "auto"), sel("augment", "Augmentation", [["ridge", "Ridge outcome model"], ["none", "None"]], "ridge"), num("seed", "Random seed", 2022)],
+         example=dict(file=CI + "divorce_suicide.csv", spec=dict(y="suicide_rate", unit="state", time="year", treatment="unilateral", horizon=10, nu="auto", augment="ridge"))),
+    dict(id="dose_gps", group="Causal inference", name="Dose-response with the generalized propensity score workflow (Hirano-Imbens, stabilised IPW, subclassification)", guide="causal-inference-guide/dose-response.html", fn=wf9_micro.dose_gps,
+         fields=[col("y", "Outcome"), col("treatment", "Continuous treatment (dose)"), cols("x", "Confounders"), cols("categorical", "Categorical confounders", required=False),
+                 sel("transform_t", "Dose scale", [["log", "Log"], ["none", "Levels"]], "log"), sel("transform_y", "Outcome scale", [["none", "Levels"], ["log", "Log (drops zeros)"]], "none"),
+                 num("boot", "Bootstrap draws", 100), num("seed", "Random seed", 2004)],
+         example=dict(file=CI + "nmes_smoking.csv", spec=dict(y="medical_exp", treatment="packyears", x=["age", "age_start", "male"], categorical=["race", "beltuse", "educ", "marital", "region", "poverty"],
+                                                            transform_y="log", transform_t="log", boot=100))),
+    dict(id="gravity", group="Productivity and spatial", name="Structural gravity workflow (PPML with exporter-year, importer-year and pair fixed effects)", guide="productivity-guide/structural-gravity.html", fn=wf9_micro.gravity,
+         fields=[col("exporter", "Exporter"), col("importer", "Importer"), col("time", "Year"), col("trade", "Trade flow"), col("distance", "Distance"), cols("gravity", "Other bilateral variables", required=False),
+                 col("policy", "Policy dummy (e.g. trade agreement)"), cols("leads", "Leads of the policy", required=False), cols("lags", "Lags of the policy", required=False), num("seed", "Random seed", 2016)],
+         example=dict(file=PR + "gravity_agtpa.csv", spec=dict(exporter="exporter", importer="importer", time="year", trade="trade", distance="dist", gravity=["cntg", "lang", "clny"], policy="rta",
+                                                             leads=["rta_lead4"], lags=["rta_lag4", "rta_lag8", "rta_lag12"]))),
+    dict(id="decomp", group="Microeconometrics", name="Gap decomposition workflow (Oaxaca-Blinder, reweighting, RIF quantile decomposition)", guide="microeconometrics-guide/wage-decomposition.html", fn=wf9_micro.decomp,
+         fields=[col("y", "Outcome"), col("group", "Group indicator (0/1)"), cols("x", "Characteristics"), cols("categorical", "Categorical characteristics", required=False),
+                 txt("taus", "Quantiles", "0.1,0.25,0.5,0.75,0.9"), num("boot", "Bootstrap draws", 100), num("seed", "Random seed", 1973)],
+         example=dict(file=ME + "cps1988_wages.csv", spec=dict(y="log_wage", group="afam", x=["education", "experience", "experience_sq", "smsa", "parttime"], categorical=["region"], taus="0.1,0.25,0.5,0.75,0.9", boot=100))),
+    dict(id="ivqr", group="Causal inference", name="IV quantile regression workflow (Chernozhukov-Hansen inverse QR, complier quantile effects)", guide="causal-inference-guide/iv-quantile.html", fn=wf9_micro.ivqr,
+         fields=[col("y", "Outcome"), col("treatment", "Binary treatment"), col("instrument", "Binary instrument"), cols("x", "Controls", required=False), txt("taus", "Quantiles", "0.1,0.25,0.5,0.75,0.9"),
+                 num("scale", "Divide the outcome by", 1), num("boot", "Bootstrap draws (complier effects)", 100), num("seed", "Random seed", 2004)],
+         example=dict(file=CI + "pension_401k.csv", spec=dict(y="net_tfa", treatment="p401", instrument="e401", x=["inc", "age", "fsize", "educ", "marr", "twoearn", "db", "pira", "hown"], scale=1000,
+                                                            taus="0.1,0.25,0.5,0.75,0.9", boot=100))),
+    dict(id="biprobit", group="Microeconometrics", name="Recursive bivariate probit workflow (binary outcome, binary endogenous regressor)", guide="microeconometrics-guide/bivariate-probit.html", fn=wf9_micro.biprobit,
+         fields=[col("y", "Binary outcome"), col("treatment", "Binary endogenous regressor"), cols("instruments", "Excluded instruments"), cols("x", "Controls", required=False),
+                 cols("alt_instruments", "Alternative instruments (robustness)", required=False), num("seed", "Random seed", 1998)],
+         example=dict(file=ME + "fertility_samesex.csv", spec=dict(y="worked", treatment="morekids", instruments=["samesex"], x=["age", "afam", "hispanic", "other", "boy1"], alt_instruments=["twoboys", "twogirls"]))),
+    dict(id="dhurdle", group="Microeconometrics", name="Double-hurdle workflow (tobit, Cragg hurdles, independent and dependent double hurdles)", guide="microeconometrics-guide/double-hurdle.html", fn=wf9_micro.dhurdle,
+         fields=[col("y", "Outcome with zeros"), cols("participation", "Participation regressors"), cols("amount", "Amount regressors (blank = the same)", required=False), num("seed", "Random seed", 1971)],
+         example=dict(file=ME + "interview_expenditure.csv", spec=dict(y="alcohol", participation=["linc", "size", "educ", "age", "smsa", "female", "white", "hispanic"], amount=["linc", "size", "age", "smsa", "female"]))),
+    dict(id="inequality", group="Microeconometrics", name="Inequality and poverty workflow (Gini, GE and Atkinson indices, FGT, decompositions, dominance)", guide="microeconometrics-guide/inequality-poverty.html", fn=wf9_micro.inequality,
+         fields=[col("income", "Household income"), col("size", "Household size (blank = income is already per person)", required=False), col("group", "Group (e.g. urban/rural)", required=False),
+                 col("region", "Second grouping (e.g. region)", required=False), num("theta", "Equivalence exponent (1 = per person)", 1), txt("line", "Poverty line (below 5 = share of the median)", "0.6"),
+                 sel("person_weights", "Weights", [["yes", "Persons (household size)"], ["no", "Households"]], "yes"), num("boot", "Bootstrap draws", 200), num("seed", "Random seed", 1984)],
+         example=dict(file=ME + "ilocos_income.csv", spec=dict(income="income", size="family_size", group="urbanity", region="province", theta=1, line="0.6", person_weights="yes", boot=200))),
 ]
 
 wf_upgrade.CONFIG.update(wf_upgrade_ts.CONFIG)
@@ -1194,7 +1242,7 @@ def packages(model_id):
     return ["scikit-learn", "xgboost"] if model_id == "xgb" else ["scikit-learn"]
 
 
-SLOW = {"svr", "krls", "dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial", "qardl", "qq", "coint_breaks", "seasonal_coint", "sv_leverage", "garch_midas", "jumps", "har_rv", "oil_svar", "gfe", "dyn_bias", "fiscal_react", "fiscal_mult", "panel_sfa", "climate_damage", "gmethods"}
+SLOW = {"svr", "krls", "dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial", "qardl", "qq", "coint_breaks", "seasonal_coint", "sv_leverage", "garch_midas", "jumps", "har_rv", "oil_svar", "gfe", "dyn_bias", "fiscal_react", "fiscal_mult", "panel_sfa", "climate_damage", "gmethods", "ascm", "gravity", "ivqr", "biprobit"}
 
 
 def catalog(division="econometrics"):
