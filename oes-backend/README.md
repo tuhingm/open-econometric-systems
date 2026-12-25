@@ -1,6 +1,6 @@
 # Open Econometric Systems (OES)
 
-OES is an independent, free-to-use econometric computation service designed to run from a browser-based research website. The website is a client; this Python service performs estimation.
+OES is an independent, free, open-source econometric computation service designed to run from a browser-based research website. The website is a client; this Python service performs estimation.
 
 ## Status
 
