@@ -36,6 +36,7 @@ from . import wf9_macro
 from . import wf9_panel
 from . import wf9_causal
 from . import wf9_micro
+from . import wf9_more
 from . import finance, nonparam, productivity
 from . import stat_registry
 from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
@@ -43,7 +44,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.21.0"
+__version__ = "1.22.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -1212,6 +1213,56 @@ MODELS += [
                  col("region", "Second grouping (e.g. region)", required=False), num("theta", "Equivalence exponent (1 = per person)", 1), txt("line", "Poverty line (below 5 = share of the median)", "0.6"),
                  sel("person_weights", "Weights", [["yes", "Persons (household size)"], ["no", "Households"]], "yes"), num("boot", "Bootstrap draws", 200), num("seed", "Random seed", 1984)],
          example=dict(file=ME + "ilocos_income.csv", spec=dict(income="income", size="family_size", group="urbanity", region="province", theta=1, line="0.6", person_weights="yes", boot=200))),
+    # ---- batch 5 of the nine-stage workflows (2026-12): latent classes, tilting, trees, policy rules, conformal, text, asset pricing
+    dict(id="fmm", group="Microeconometrics", name="Latent class count workflow (finite mixture of negative binomial regressions, Deb-Trivedi)", guide="microeconometrics-guide/latent-class-counts.html", fn=wf9_more.fmm,
+         fields=[col("y", "Count outcome"), cols("x", "Regressors"), cols("categorical", "Categorical regressors", required=False), num("classes", "Largest number of classes (2 to 4)", 3),
+                 num("starts", "Starting values per model", 5), num("seed", "Random seed", 1997)],
+         example=dict(file=ME + "nmes1988_visits.csv", spec=dict(y="visits", x=["chronic", "health_poor", "health_excellent", "adl_limited", "age", "afam", "male", "married", "school", "income", "employed", "insurance", "medicaid"],
+                                                              categorical=["region"], classes=3, starts=5))),
+    dict(id="etilt", group="Time series", name="Entropic tilting workflow (density forecasts tilted to factor-model moments, log score and CRPS tests)", guide="time-series-guide/entropic-tilting.html", fn=wf9_more.etilt,
+         fields=[col("time", "Date"), col("target", "Series to forecast"), sel("transform", "Target transformation", [["dlog12", "Annualised monthly growth (1200 x change in log)"], ["diff", "First difference"], ["none", "Levels"]], "dlog12"),
+                 cols("panel", "Panel for the factors (blank = all other columns)", required=False), cols("level_vars", "Panel series to difference instead of log-differencing", required=False),
+                 num("horizon", "Forecast horizon", 1), num("p_max", "Largest AR lag", 12), num("r_max", "Largest number of factors", 8), num("draws", "Predictive draws", 2000),
+                 txt("start", "First forecast origin (e.g. 1990-01)", ""), sel("window", "Estimation window", [["expanding", "Expanding"], ["rolling", "Rolling (240)"]], "expanding"), num("seed", "Random seed", 2005)],
+         example=dict(file=TS + "fred_md_subset.csv", spec=dict(time="date", target="CPIAUCSL", transform="dlog12", level_vars=["UNRATE", "FEDFUNDS", "GS10", "TB3MS", "GS1", "GS5", "AAAFFM", "T10YFFM", "CUMFNS", "AWHMAN"],
+                                                             horizon=1, p_max=12, r_max=8, draws=2000, start="1990-01", window="expanding"))),
+    dict(id="bart", group="Machine learning", name="BART workflow (Bayesian additive regression trees, causal BART and ps-BART treatment effects)", guide="ml-guide/bart.html", fn=wf9_more.bart,
+         fields=[col("y", "Outcome"), col("treatment", "Binary treatment"), cols("x", "Covariates"), num("trees", "Number of trees", 100), num("burn", "Burn-in per chain", 500), num("draws", "Kept draws per chain", 250),
+                 num("chains", "Chains", 4), num("benchmark", "Benchmark effect to compare with (optional)", ""), num("seed", "Random seed", 2011)],
+         example=dict(file=MLD + "lalonde_psid.csv", spec=dict(y="re78", treatment="treat", x=["age", "educ", "black", "hispan", "married", "nodegree", "re74", "re75"], trees=100, burn=500, draws=250, chains=4, benchmark=1794.34))),
+    dict(id="policy", group="Machine learning", name="Policy learning workflow (doubly robust scores, shallow treatment rules, cross-validated policy value)", guide="ml-guide/policy-learning.html", fn=wf9_more.policy,
+         fields=[col("y", "Outcome"), col("treatment", "Binary treatment"), cols("x", "Covariates for the scores"), cols("policy_x", "Variables a rule may use (blank = the covariates)", required=False),
+                 num("propensity", "Known propensity score (blank = estimate)", ""), num("cost", "Cost per treated unit", 0), num("folds", "Cross-fitting folds", 5), num("seed", "Random seed", 2021)],
+         example=dict(file=MLD + "nsw_experiment.csv", spec=dict(y="re78", treatment="treat", x=["age", "educ", "black", "hisp", "marr", "nodegree", "re74", "re75"], policy_x=["age", "educ", "re74", "re75"],
+                                                               propensity=0.415730, cost=0, folds=5))),
+    dict(id="conformal", group="Machine learning", name="Conformal prediction workflow (split conformal, conformalized quantile regression, jackknife+, CV+)", guide="ml-guide/conformal-prediction.html", fn=wf9_more.conformal,
+         fields=[col("y", "Outcome"), cols("x", "Predictors"), cols("squares", "Predictors that also enter squared", required=False), num("alpha", "Miscoverage level (0.1 = 90% intervals)", 0.1),
+                 num("test_share", "Share held out for evaluation", 0.25), num("reps", "Random splits for the robustness check", 50), num("seed", "Random seed", 2019)],
+         example=dict(file=MLD + "hprice2.csv", spec=dict(y="lprice", x=["lnox", "rooms", "dist", "radial", "proptax", "stratio", "lowstat", "lcrime"], squares=["rooms", "lowstat"], alpha=0.1, test_share=0.25, reps=50))),
+    dict(id="predret", group="Finance", name="Return predictability workflow (Stambaugh bias, Amihud-Hurvich, IVX Wald, out-of-sample R2)", guide="finance-guide/return-predictability.html", fn=wf9_more.predret,
+         fields=[col("time", "Date"), col("returns", "Excess return to predict"), cols("predictors", "Predictors"), txt("oos_start", "First out-of-sample period (e.g. 1980-01)", ""),
+                 num("gamma", "Risk aversion for the utility gain", 3), num("seed", "Random seed", 2008)],
+         example=dict(file=FG + "us_portfolios_macro.csv", spec=dict(time="month", returns="MktRF", predictors=["tbill", "term", "aaa_ff", "inflation"], oos_start="1980-01", gamma=3))),
+    dict(id="textdata", group="Machine learning", name="Text as data workflow (latent Dirichlet allocation, held-out perplexity, dictionary sentiment)", guide="ml-guide/text-as-data.html", fn=wf9_more.textdata,
+         fields=[col("text", "Text column"), col("time", "Year or date"), col("group", "Group (optional)", required=False), col("label", "Document label (optional)", required=False),
+                 num("k_min", "Fewest topics", 3), num("k_max", "Most topics", 8), num("min_docs", "Keep words found in at least this many documents", 3), num("seed", "Random seed", 2003)],
+         example=dict(file=MLD + "inaugural_speeches.csv", spec=dict(text="text", time="year", group="party", label="president", k_min=3, k_max=8, min_docs=3))),
+    dict(id="fmb", group="Finance", name="Fama-MacBeth workflow (two-pass risk premia, Shanken standard errors, pricing-error tests)", guide="finance-guide/fama-macbeth.html", fn=wf9_more.fmb,
+         fields=[col("time", "Date"), cols("assets", "Test asset returns"), col("rf", "Risk-free rate (blank if returns are already excess)", required=False), cols("factors", "Factors (first = market)"),
+                 num("rolling", "Window for rolling betas", 60), num("seed", "Random seed", 1973)],
+         example=dict(file=FG + "us_portfolios_macro.csv", spec=dict(time="month", assets=["S1V1", "S1V3", "S1V5", "S3V1", "S3V3", "S3V5", "S5V1", "S5V3", "S5V5", "S1M1", "S1M3", "S1M5", "S3M1", "S3M3", "S3M5",
+                                                                                   "S5M1", "S5M3", "S5M5", "NoDur", "Durbl", "Manuf", "Enrgy", "Chems", "BusEq", "Telcm", "Utils", "Shops", "Hlth", "Money", "Other"],
+                                                                     rf="RF", factors=["MktRF", "SMB", "HML", "Mom"], rolling=60))),
+    dict(id="sysrisk", group="Finance", name="Systemic risk workflow (CoVaR and Delta-CoVaR by quantile regression, marginal expected shortfall)", guide="finance-guide/systemic-risk.html", fn=wf9_more.sysrisk,
+         fields=[col("time", "Date"), col("market", "System (market) return"), cols("institutions", "Institution or sector returns"), col("rf", "Risk-free rate to subtract from the institutions (optional)", required=False),
+                 cols("states", "Lagged state variables", required=False), col("focus", "Institution to follow over time", required=False), num("q", "Tail level", 0.05), num("boot", "Bootstrap draws", 100), num("seed", "Random seed", 2016)],
+         example=dict(file=FG + "us_portfolios_macro.csv", spec=dict(time="month", market="MktRF", institutions=["NoDur", "Durbl", "Manuf", "Enrgy", "Chems", "BusEq", "Telcm", "Utils", "Shops", "Hlth", "Money", "Other"],
+                                                                     rf="RF", states=["tbill", "term", "aaa_ff"], focus="Money", q=0.05, boot=100))),
+    dict(id="ccapm", group="Finance", name="Consumption CAPM workflow (Hansen-Singleton GMM, S-sets, linear SDF, Hansen-Jagannathan bound and distance)", guide="finance-guide/consumption-capm.html", fn=wf9_more.ccapm,
+         fields=[col("time", "Date"), cols("assets", "Test asset returns"), col("rf", "Risk-free rate"), col("market", "Market excess return"), col("consumption", "Log real consumption growth"),
+                 col("inflation", "Log inflation (to deflate returns)", required=False), num("lags", "Newey-West lags", 3), num("seed", "Random seed", 1982)],
+         example=dict(file=FG + "us_portfolios_macro.csv", spec=dict(time="month", assets=["S1V1", "S1V3", "S1V5", "S3V1", "S3V3", "S3V5", "S5V1", "S5V3", "S5V5"], rf="RF", market="MktRF",
+                                                                     consumption="cons_growth", inflation="inflation", lags=3))),
 ]
 
 wf_upgrade.CONFIG.update(wf_upgrade_ts.CONFIG)
@@ -1234,15 +1285,18 @@ BY_ID = {m["id"]: m for m in MODELS + STAT_MODELS}
 GROUPS = ["Time series", "Panel data", "Causal inference", "Machine learning", "Bayesian", "Markov switching"]
 
 
+NUMPY_ML = {"bart", "policy", "conformal", "textdata"}          # machine-learning workflows written in NumPy and SciPy only
+
+
 def packages(model_id):
     """Pyodide packages a model needs beyond NumPy, pandas, SciPy and statsmodels."""
     m = BY_ID[model_id]
-    if m["group"] != "Machine learning":
+    if m["group"] != "Machine learning" or model_id in NUMPY_ML:
         return []
     return ["scikit-learn", "xgboost"] if model_id == "xgb" else ["scikit-learn"]
 
 
-SLOW = {"svr", "krls", "dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial", "qardl", "qq", "coint_breaks", "seasonal_coint", "sv_leverage", "garch_midas", "jumps", "har_rv", "oil_svar", "gfe", "dyn_bias", "fiscal_react", "fiscal_mult", "panel_sfa", "climate_damage", "gmethods", "ascm", "gravity", "ivqr", "biprobit"}
+SLOW = {"svr", "krls", "dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial", "qardl", "qq", "coint_breaks", "seasonal_coint", "sv_leverage", "garch_midas", "jumps", "har_rv", "oil_svar", "gfe", "dyn_bias", "fiscal_react", "fiscal_mult", "panel_sfa", "climate_damage", "gmethods", "ascm", "gravity", "ivqr", "biprobit", "fmm", "bart", "etilt", "textdata", "sysrisk"}
 
 
 def catalog(division="econometrics"):
