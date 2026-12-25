@@ -34,6 +34,7 @@ from . import wf_upgrade_ecb
 from . import wf9_ts
 from . import wf9_macro
 from . import wf9_panel
+from . import wf9_causal
 from . import finance, nonparam, productivity
 from . import stat_registry
 from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
@@ -41,7 +42,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.19.0"
+__version__ = "1.20.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -1114,6 +1115,55 @@ MODELS += [
          fields=[col("y", "Dependent variable"), cols("x", "Strictly exogenous regressors", required=False), UNIT, PTIME, sel("time_effects", "Time effects", [["yes", "Yes"], ["no", "No"]], "yes"),
                  num("gmm_lags", "GMM instrument lags", 4), num("boot", "Bootstrap replications", 100), num("seed", "Random seed", 1981)],
          example=dict(file=PD + "employment.csv", spec=dict(y="log_emp", x=["log_wage", "log_capital", "log_output"], unit="firm", time="year", time_effects="yes", gmm_lags=4, boot=100))),
+    # ---- batch 3 of the nine-stage workflows
+    dict(id="pvecm", group="Panel data", name="Panel VECM workflow (panel unit roots, Larsson-Lyhagen-Lothgren rank test, Breitung two-step long run)", guide="panel-data-guide/panel-vecm.html", fn=wf9_panel.pvecm,
+         fields=[col("y", "Dependent variable (normalised in the long run)"), cols("x", "Other variables in the long-run relation"), UNIT, PTIME, num("max_lag", "Largest lag in levels", 3)],
+         example=dict(file=PD + "saving_investment_oecd.csv", spec=dict(y="investment", x=["saving"], unit="country", time="year", max_lag=3))),
+    dict(id="panel_sfa", group="Productivity and spatial", name="Panel stochastic frontier workflow (Pitt-Lee, Battese-Coelli 1992 and 1995, true fixed effects)", guide="productivity-guide/panel-frontier.html", fn=wf9_panel.panel_sfa,
+         fields=[col("y", "Log output"), cols("x", "Log inputs"), cols("z", "Determinants of inefficiency", required=False), UNIT, PTIME,
+                 sel("form", "Functional form", [["auto", "Chosen by LR test"], ["cd", "Cobb-Douglas"], ["translog", "Translog"]], "auto"), sel("trend", "Time trend", [["yes", "Yes"], ["no", "No"]], "yes")],
+         example=dict(file=PR + "rice_farms.csv", spec=dict(y="log_prod", x=["log_area", "log_labor", "log_npk"], z=["age", "edyrs", "hhsize", "banrat"], unit="farm", time="year", form="auto", trend="yes"))),
+    dict(id="clubs", group="Productivity and spatial", name="Convergence clubs workflow (Phillips-Sul log t test, clustering and merging)", guide="productivity-guide/convergence-clubs.html", fn=wf9_panel.clubs,
+         fields=[col("y", "Income per capita (or any positive level)"), UNIT, PTIME, sel("log", "Take logs", [["yes", "Yes"], ["no", "No (already in logs)"]], "yes"),
+                 num("hp_lambda", "Hodrick-Prescott lambda (0 = no filter)", 400), num("trim", "Share of periods dropped at the start", 0.3333), num("cstar", "Sieve threshold c*", 0),
+                 sel("order_by", "Order units by", [["last", "Last-period level"], ["last3", "Mean of the last third"]], "last")],
+         example=dict(file=PR + "gdp_pc_152.csv", spec=dict(y="gdp_pc", unit="country", time="year", log="yes", hp_lambda=400, trim=0.3333, cstar=0))),
+    dict(id="climate_damage", group="Panel data", name="Climate damage function workflow (weather and growth, optimum temperature, growth versus level effects)", guide="panel-data-guide/climate-damage.html", fn=wf9_panel.climate_damage,
+         fields=[col("y", "Growth of income per capita"), col("temp", "Temperature"), col("precip", "Precipitation (optional)", required=False), UNIT, PTIME,
+                 num("trend_order", "Order of unit-specific trends", 2), num("lags", "Lags for the growth-or-level test", 5), num("warming", "Uniform warming for the illustration (degrees)", 2),
+                 num("boot", "Bootstrap draws for the optimum", 200), num("seed", "Random seed", 2015)],
+         example=dict(file=PD + "climate_growth.csv", spec=dict(y="growth", temp="temp", precip="precip", unit="iso3", time="year", trend_order=2, lags=5, warming=2, boot=200))),
+    dict(id="cdid", group="Causal inference", name="DiD with a non-binary treatment workflow (de Chaisemartin-D'Haultfoeuille DID(l), two-way FE weights)", guide="causal-inference-guide/continuous-did.html", fn=wf9_causal.cdid,
+         fields=[col("y", "Outcome"), col("treatment", "Treatment (binary, discrete or continuous)"), UNIT, PTIME, col("weight", "Unit weight (optional)", required=False),
+                 col("cluster", "Cluster for the bootstrap (optional)", required=False), col("outcome2", "Second outcome (optional)", required=False), num("effects", "Number of dynamic effects", 5),
+                 num("placebos", "Number of placebos", 3), num("boot", "Bootstrap draws", 200), num("seed", "Random seed", 2020)],
+         example=dict(file=CI + "bank_deregulation.csv", spec=dict(y="loan_growth", treatment="deregulation", unit="county", time="year", weight="weight", cluster="state", outcome2="hpi_growth", effects=5, placebos=3, boot=200))),
+    dict(id="fuzzy_did", group="Causal inference", name="Fuzzy DiD and changes-in-changes workflow (Wald-DiD, Athey-Imbens CiC, quantile effects)", guide="causal-inference-guide/fuzzy-did-cic.html", fn=wf9_causal.fuzzy_did,
+         fields=[col("y", "Outcome"), col("group", "Treated group (0/1)"), col("post", "Post period (0/1)"), col("treatment", "Treatment intensity for the Wald-DiD (optional)", required=False),
+                 cols("x", "Covariates (composition checks)", required=False), col("subset_col", "Subsample column (optional)", required=False), num("subset_val", "Subsample value", ""),
+                 num("boot", "Bootstrap draws", 300), num("seed", "Random seed", 2006)],
+         example=dict(file=CI + "injury_benefits.csv", spec=dict(y="ldurat", group="highearn", post="afchnge", treatment="log_benefit", x=["male", "married", "age", "hosp", "manuf", "construc"],
+                                                               subset_col="ky", subset_val=1, boot=300))),
+    dict(id="diff_disc", group="Causal inference", name="Difference-in-discontinuities workflow (two jumps, density and covariate checks, placebo cutoffs)", guide="causal-inference-guide/diff-in-disc.html", fn=wf9_causal.diff_disc,
+         fields=[col("y", "Outcome"), col("running", "Running variable"), col("post", "Period (0 before, 1 after)"), num("cutoff", "Cutoff", 0), cols("x", "Covariates (balance and subgroups)", required=False),
+                 num("bandwidth", "Bandwidth (blank = Imbens-Kalyanaraman)", ""), sel("kernel", "Kernel", [["triangular", "Triangular"], ["uniform", "Uniform"]], "triangular"), num("poly", "Local polynomial order", 1)],
+         example=dict(file=CI + "rebp_austria.csv", spec=dict(y="duration", running="age", post="after", cutoff=50, x=["female"]))),
+    dict(id="gmethods", group="Causal inference", name="G-methods workflow (IP-weighted marginal structural model, g-formula, g-estimation, AIPW)", guide="causal-inference-guide/g-methods.html", fn=wf9_causal.gmethods,
+         fields=[col("y", "Outcome"), col("treatment", "Binary treatment"), cols("x", "Continuous confounders"), cols("squares", "Confounders that also enter squared", required=False),
+                 cols("categorical", "Categorical confounders", required=False), col("censored", "Censoring indicator (optional)", required=False), cols("interact", "Treatment interactions in the outcome model", required=False),
+                 col("modifier", "Effect modifier (optional)", required=False), num("boot", "Bootstrap draws", 200), num("seed", "Random seed", 2020)],
+         example=dict(file=CI + "nhefs.csv", spec=dict(y="wt82_71", treatment="qsmk", x=["sex", "race", "age", "smokeintensity", "smokeyrs", "wt71"], squares=["age", "smokeintensity", "smokeyrs", "wt71"],
+                                                     categorical=["education", "exercise", "active"], censored="censored", interact=["smokeintensity"], modifier="sex", boot=200))),
+    dict(id="late_diag", group="Causal inference", name="LATE diagnostics workflow (IV validity test, strata, compliers, kappa weights)", guide="causal-inference-guide/late-diagnostics.html", fn=wf9_causal.late_diag,
+         fields=[col("y", "Outcome"), col("treatment", "Binary treatment"), col("instrument", "Binary instrument"), cols("x", "Controls", required=False), col("outcome2", "Second outcome (optional)", required=False),
+                 cols("alt_instruments", "Alternative instruments for an overidentification test", required=False), num("bins", "Outcome bins for the validity test", 10), num("boot", "Bootstrap draws", 300), num("seed", "Random seed", 1997)],
+         example=dict(file=CI + "fertility_samesex.csv", spec=dict(y="weeks_worked", treatment="morekids", instrument="samesex", x=["age", "afam", "hispanic", "other", "boy1"], outcome2="worked",
+                                                                 alt_instruments=["twoboys", "twogirls"], bins=10, boot=300))),
+    dict(id="many_iv", group="Causal inference", name="Many-instrument IV workflow (LIML, Fuller, JIVE, split-sample, post-lasso, Bekker standard errors)", guide="causal-inference-guide/many-instruments.html", fn=wf9_causal.many_iv,
+         fields=[col("y", "Outcome"), col("endogenous", "Endogenous regressor"), cols("instruments", "Base instruments"), cols("interact_with", "Categorical variables to interact with the instruments", required=False),
+                 cols("controls", "Exogenous controls", required=False), num("boot", "Bootstrap draws (split-sample IV)", 100), num("seed", "Random seed", 1995)],
+         example=dict(file=CI + "card_schooling.csv", spec=dict(y="lwage", endogenous="educ", instruments=["nearc4", "nearc2"], interact_with=["region66", "momdad14"],
+                                                              controls=["exper", "expersq", "black", "smsa", "south", "smsa66"], boot=100))),
 ]
 
 wf_upgrade.CONFIG.update(wf_upgrade_ts.CONFIG)
@@ -1144,7 +1194,7 @@ def packages(model_id):
     return ["scikit-learn", "xgboost"] if model_id == "xgb" else ["scikit-learn"]
 
 
-SLOW = {"svr", "krls", "dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial", "qardl", "qq", "coint_breaks", "seasonal_coint", "sv_leverage", "garch_midas", "jumps", "har_rv", "oil_svar", "gfe", "dyn_bias", "fiscal_react", "fiscal_mult"}
+SLOW = {"svr", "krls", "dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial", "qardl", "qq", "coint_breaks", "seasonal_coint", "sv_leverage", "garch_midas", "jumps", "har_rv", "oil_svar", "gfe", "dyn_bias", "fiscal_react", "fiscal_mult", "panel_sfa", "climate_damage", "gmethods"}
 
 
 def catalog(division="econometrics"):
