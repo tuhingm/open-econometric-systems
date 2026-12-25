@@ -1,0 +1,35 @@
+Open Econometric Systems (OES)
+Copyright (c) 2026 Tuhin G. M. Al Mamun (GM Al Mamun - Tuhin). All rights reserved.
+
+This notice covers the OES software in this repository: source code, user
+interface, model catalogue text, documentation and tests written for OES.
+
+You may, free of charge:
+
+  1. use OES through its public website for research, teaching, study or work;
+  2. publish, sell or share the results you obtain with it (tables, figures,
+     estimates and text). Your data and your results are yours;
+  3. run an unmodified copy of the engine published on the OES website on your
+     own computer, only to reproduce results obtained with OES.
+
+You may not, without prior written permission from the copyright holder:
+
+  - copy, redistribute, sublicense, sell or host the software or a substantial
+    part of it;
+  - modify it or build another product or service from its code;
+  - remove or change this notice.
+
+Please cite OES when you publish results obtained with it.
+
+What this notice does not cover. Third-party software, libraries, fonts,
+datasets, published articles and other materials keep their own owners and
+licenses, and nothing here limits rights granted by those licenses. This
+includes Dynare and GNU Octave, which are distributed under the GNU General
+Public License. Rights already granted for earlier versions, and rights that
+apply by law or under the GitHub Terms of Service, are not affected.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. THE COPYRIGHT HOLDER IS NOT LIABLE FOR ANY CLAIM OR DAMAGES ARISING
+FROM ITS USE.
+
+Permission requests: tuhin.hnu@gmail.com

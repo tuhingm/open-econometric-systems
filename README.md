@@ -1,6 +1,6 @@
 # Open Econometric Systems (OES)
 
-A free, open-source econometric workspace. It runs every model of the research guides on
+A free-to-use econometric workspace. It runs every model of the research guides on
 [tuhingm.github.io/almamun](https://tuhingm.github.io/almamun/) — time series, panel data, causal inference and
 machine learning — plus Bayesian VARs and Markov-switching models, on the user's own data, **inside the browser**. Nothing is installed and the data never leave the
 user's computer.
@@ -127,3 +127,7 @@ reference values in `almamun/oes/engine/expected.json`.
 
 `oes-backend/` is an earlier FastAPI service with an OLS endpoint (`render.yaml` deploys it to Render). The website
 does not need it: all estimation runs in the browser.
+
+## Copyright
+
+© 2026 Tuhin G. M. Al Mamun. All rights reserved. OES is free to use on its website; the code may not be copied, redistributed or reused without written permission. See [LICENSE](LICENSE).
