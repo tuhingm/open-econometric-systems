@@ -1,6 +1,6 @@
 # Open Econometric Systems (OES)
 
-A free, open-source econometric workspace. It runs every model of the research guides on
+A free econometric workspace, open source except its DSGE part. It runs every model of the research guides on
 [tuhingm.github.io/almamun](https://tuhingm.github.io/almamun/) — time series, panel data, causal inference and
 machine learning — plus Bayesian VARs and Markov-switching models, on the user's own data, **inside the browser**. Nothing is installed and the data never leave the
 user's computer.
@@ -132,6 +132,8 @@ does not need it: all estimation runs in the browser.
 
 Copyright (C) 2026 Tuhin G. M. Al Mamun.
 
-OES is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It comes without any warranty. See [LICENSE](LICENSE). If you run a modified version for others over a network, you must offer them its source code.
+OES, except its DSGE part, is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It comes without any warranty. See [LICENSE](LICENSE). If you run a modified version for others over a network, you must offer them its source code.
+
+The DSGE part (`oes-dynare/`, and the DSGE Lab, Model Maker and HANK Lab on the website) is all rights reserved: see [oes-dynare/LICENSE](oes-dynare/LICENSE).
 
 Third-party libraries and datasets keep their own licenses. The results you obtain with OES are yours. Please cite OES when you publish them.
