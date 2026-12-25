@@ -32,6 +32,8 @@ from . import wf_upgrade_dec
 from . import ecb_methods
 from . import wf_upgrade_ecb
 from . import wf9_ts
+from . import wf9_macro
+from . import wf9_panel
 from . import finance, nonparam, productivity
 from . import stat_registry
 from .core import OESError, read_csv, time_order, start_test_log, stop_test_log
@@ -39,7 +41,7 @@ from .report import frame, plot, show, summary, tables
 from .interpret import enrich, explain
 from . import _fitstats
 
-__version__ = "1.18.0"
+__version__ = "1.19.0"
 
 # field helpers -------------------------------------------------------------------------------------------------
 def col(key, label, required=True, help=""):
@@ -1061,6 +1063,57 @@ MODELS += [
          fields=[col("y", "Log exchange rate x 100"), col("x", "Predictor (forward premium or interest differential)"), cols("controls", "Other fundamentals (optional)", required=False), TIME,
                  num("window", "Rolling window", 120)],
          example=dict(file=TS + "fx_forward.csv", spec=dict(y="log_usd_gbp", x="fwd_premium_gbp", time="date", window=120))),
+    # nine-stage research workflows, batch 2 (2026-12): macro, monetary and panel
+    dict(id="nkpc", group="Time series", name="Hybrid New Keynesian Phillips curve workflow (GMM, weak identification, slope stability)", guide="time-series-guide/hybrid-nkpc.html", fn=wf9_macro.nkpc,
+         fields=[col("inflation", "Inflation (annualised, %)"), col("driver", "Driving variable (labour share or output gap)"), cols("instruments", "Extra instruments (lagged automatically)", required=False),
+                 cols("alt_drivers", "Alternative drivers for robustness", required=False), TIME, num("lags", "Instrument lags", 4), num("hac", "Newey-West lags", 4),
+                 txt("break_date", "Candidate break date (label)", ""), sel("detrend", "Detrend the driver", [["auto", "Decided by the pre-tests"], ["yes", "Yes"], ["no", "No"]], "auto")],
+         example=dict(file=TS + "nkpc_us.csv", spec=dict(inflation="inflation", driver="labor_share", instruments=["wage_inflation", "spread"], alt_drivers=["output_gap"], time="date", lags=4, hac=4, break_date="1984Q1", detrend="auto"))),
+    dict(id="taylor", group="Time series", name="Taylor rule workflow (real-time data, interest smoothing, GMM, regimes)", guide="time-series-guide/taylor-rule.html", fn=wf9_macro.taylor,
+         fields=[col("rate", "Policy rate"), col("inflation", "Inflation (4-quarter, %)"), col("gap", "Output gap (%)"), col("gap_realtime", "Real-time output gap (optional)", required=False), TIME,
+                 num("zlb", "Lower bound (%)", 0.25), num("lags", "Instrument lags", 4), num("hac", "Newey-West lags", 4), txt("break_date", "Candidate break date (label)", ""), num("seed", "Random seed", 2000)],
+         example=dict(file=TS + "taylor_rt.csv", spec=dict(rate="ffr", inflation="inflation", gap="output_gap", gap_realtime="gap_realtime", time="date", zlb=0.25, lags=4, hac=4, break_date="1979Q3", seed=2000))),
+    dict(id="fiscal_mult", group="Time series", name="Fiscal multipliers workflow (Blanchard-Perotti, anticipated shocks, state dependence)", guide="time-series-guide/fiscal-multipliers.html", fn=wf9_macro.fiscal_mult,
+         fields=[col("gov", "Log real government purchases"), col("gdp", "Log real GDP"), col("tax", "Log real taxes (optional)", required=False), col("shock", "Anticipated-spending shock (optional)", required=False),
+                 col("state", "State variable (e.g. moving-average growth; optional)", required=False), TIME, num("lags", "Lags of the controls", 4), num("horizon", "Horizon (quarters)", 20),
+                 num("poly", "Degree of the potential-output polynomial", 6), num("gamma", "Smooth-transition curvature", 1.5), num("hac", "Newey-West lags", 8), num("boot", "Bootstrap replications (SVAR)", 300), num("seed", "Random seed", 1947)],
+         example=dict(file=TS + "fiscal_us.csv", spec=dict(gov="log_gov", gdp="log_gdp", tax="log_tax", shock="gov_shock", state="gdp_growth_ma7", time="date", lags=4, horizon=20, poly=6, gamma=1.5, hac=8, boot=300))),
+    dict(id="fiscal_react", group="Time series", name="Fiscal reaction function and debt sustainability workflow (Bohn test, fiscal fatigue, fiscal space)", guide="time-series-guide/fiscal-sustainability.html", fn=wf9_macro.fiscal_react,
+         fields=[col("primary_balance", "Primary balance (% of GDP)"), col("debt", "Debt (% of GDP)"), col("interest", "Effective nominal interest rate (%)"), col("growth", "Nominal GDP growth (%)"),
+                 col("gap", "Output gap (optional)", required=False), col("gvar", "Temporary spending (optional)", required=False), col("revenue", "Revenue (% of GDP, optional)", required=False),
+                 col("outlays", "Outlays (% of GDP, optional)", required=False), TIME, num("horizon", "Projection horizon", 10), num("sims", "Simulated debt paths", 2000), num("boot", "Bootstrap replications (threshold test)", 499),
+                 num("hac", "Newey-West lags", 2), num("seed", "Random seed", 1998)],
+         example=dict(file=TS + "us_fiscal_cbo.csv", spec=dict(primary_balance="primary_balance", debt="debt", interest="eff_interest_rate", growth="nominal_growth", gap="output_gap", gvar="temp_spending",
+                                                              revenue="revenue", outlays="outlays", time="fiscal_year", horizon=10, sims=2000, boot=499, hac=2))),
+    dict(id="hf_surprises", group="Time series", name="High-frequency monetary policy surprises workflow (policy factor, information effects, sign-restricted split)", guide="time-series-guide/monetary-surprises.html", fn=wf9_macro.hf_surprises,
+         fields=[col("time", "Announcement date-time"), cols("rates", "Interest-rate futures surprises"), col("stock", "Stock-price surprise"), cols("outcomes", "Other asset surprises (optional)", required=False),
+                 cols("predictors", "Pre-announcement public data (optional)", required=False), col("scheduled", "Scheduled-announcement flag (optional)", required=False), col("scale_to", "Contract that sets the scale (blank = last rate)", required=False)],
+         example=dict(file=TS + "fomc_surprises.csv", spec=dict(time="datetime", rates=["MP1", "FF4", "ED2", "ED3", "ED4"], stock="SP500", outcomes=["TFUT02", "TFUT05", "TFUT10", "TFUT30", "EUR"],
+                                                               predictors=["ip_growth_12m", "cpi_infl_12m", "spread_chg_3m"], scheduled="scheduled"))),
+    dict(id="oil_svar", group="Time series", name="Oil-market SVAR workflow (supply, demand and risk shocks; sign and elasticity restrictions)", guide="time-series-guide/oil-market-svar.html", fn=wf9_macro.oil_svar,
+         fields=[col("production", "Oil production (level)"), col("activity", "Global real activity index"), col("price", "Oil price (nominal)"), col("deflator", "Price deflator (optional)", required=False),
+                 col("risk", "Risk index (optional, e.g. geopolitical risk)", required=False), TIME, num("lags", "VAR lags", 12), num("horizon", "Impulse-response horizon", 24), num("draws", "Accepted draws", 300),
+                 num("elasticity", "Bound on the impact supply elasticity", 0.0258), num("seed", "Random seed", 2009)],
+         example=dict(file=TS + "oil_market.csv", spec=dict(production="us_crude_kbd", activity="global_activity", price="oil_price", deflator="us_cpi", risk="gpr", time="month", lags=12, horizon=24, draws=300, elasticity=0.0258))),
+    dict(id="ews", group="Panel data", name="Early-warning system for crises workflow (signals, logit, thresholds, AUROC, out of sample)", guide="panel-data-guide/early-warning.html", fn=wf9_macro.ews,
+         fields=[UNIT, PTIME, col("crisis", "Crisis-start indicator (0/1)"), cols("x", "Early-warning indicators"), num("horizon", "Warning horizon (periods)", 2), num("exclude_after", "Periods excluded after a crisis start", 2),
+                 num("theta", "Weight on missed crises (0 to 1)", 0.5), num("oos_from", "First out-of-sample period (blank = 60th percentile)", ""), num("seed", "Random seed", 2006)],
+         example=dict(file=PD + "banking_crises_panel.csv", spec=dict(unit="country", time="year", crisis="banking_crisis_start", x=["gdp_growth_3y", "inv_boom", "cons_share_chg", "net_exports", "price_level_dev", "xr_depr"],
+                                                                     horizon=2, exclude_after=2, theta=0.5, oos_from=2000))),
+    dict(id="growth_acc", group="Productivity and spatial", name="Growth and development accounting workflow (TFP, Hall-Jones levels, success measures)", guide="productivity-guide/growth-accounting.html", fn=wf9_macro.growth_acc,
+         fields=[UNIT, PTIME, col("output", "Real GDP (constant prices)"), col("capital", "Real capital stock"), col("labor", "Employment"), col("human_capital", "Human capital index (optional)", required=False),
+                 col("labor_share", "Labour share (optional)", required=False), col("hours", "Average hours (optional)", required=False), col("output_level", "Output at PPP for levels (optional)", required=False),
+                 col("capital_level", "Capital at PPP for levels (optional)", required=False), txt("benchmark", "Benchmark unit for levels", ""), num("level_year", "Year for levels (blank = latest)", ""),
+                 num("alpha", "Capital share if no labour share", 0.3333), col("tfp_check", "Published TFP index to compare (optional)", required=False)],
+         example=dict(file=PR + "pwt_growth.csv", spec=dict(unit="country", time="year", output="rgdpna", capital="rnna", labor="emp", human_capital="hc", labor_share="labsh", hours="avh", output_level="cgdpo",
+                                                           capital_level="cn", benchmark="United States of America", level_year=2019, tfp_check="rtfpna"))),
+    dict(id="gfe", group="Panel data", name="Grouped fixed effects workflow (Bonhomme-Manresa latent groups)", guide="panel-data-guide/grouped-fixed-effects.html", fn=wf9_panel.gfe,
+         fields=[col("y", "Dependent variable"), cols("x", "Regressors", required=False), UNIT, PTIME, num("max_groups", "Largest number of groups", 8), num("starts", "Random starts", 100), num("seed", "Random seed", 2015)],
+         example=dict(file=PD + "democracy_income.csv", spec=dict(y="democracy", x=["democracy_lag", "income_lag"], unit="country", time="year", max_groups=8, starts=100))),
+    dict(id="dyn_bias", group="Panel data", name="Dynamic panel bias correction workflow (Nickell, bias-corrected LSDV, half-panel jackknife, GMM)", guide="panel-data-guide/dynamic-panel-bias.html", fn=wf9_panel.dyn_bias,
+         fields=[col("y", "Dependent variable"), cols("x", "Strictly exogenous regressors", required=False), UNIT, PTIME, sel("time_effects", "Time effects", [["yes", "Yes"], ["no", "No"]], "yes"),
+                 num("gmm_lags", "GMM instrument lags", 4), num("boot", "Bootstrap replications", 100), num("seed", "Random seed", 1981)],
+         example=dict(file=PD + "employment.csv", spec=dict(y="log_emp", x=["log_wage", "log_capital", "log_output"], unit="firm", time="year", time_effects="yes", gmm_lags=4, boot=100))),
 ]
 
 wf_upgrade.CONFIG.update(wf_upgrade_ts.CONFIG)
@@ -1091,7 +1144,7 @@ def packages(model_id):
     return ["scikit-learn", "xgboost"] if model_id == "xgb" else ["scikit-learn"]
 
 
-SLOW = {"svr", "krls", "dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial", "qardl", "qq", "coint_breaks", "seasonal_coint", "sv_leverage", "garch_midas", "jumps", "har_rv"}
+SLOW = {"svr", "krls", "dml_irm", "dml_iv", "causal_forest", "staggered", "tvpvar", "mfbvar", "svvar", "hier_panel", "sign_bvar", "ms_tvtp", "eventstudy", "sdid", "matching", "bartik", "arima", "garch", "quantile", "cointegration", "wavelet", "twfe", "dpthresh", "pcoint", "pquant", "spatial", "qardl", "qq", "coint_breaks", "seasonal_coint", "sv_leverage", "garch_midas", "jumps", "har_rv", "oil_svar", "gfe", "dyn_bias", "fiscal_react", "fiscal_mult"}
 
 
 def catalog(division="econometrics"):
