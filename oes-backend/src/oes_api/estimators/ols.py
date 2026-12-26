@@ -1,6 +1,7 @@
 import numpy as np
 import statsmodels.api as sm
 
+
 def fit_ols(y, x, variable_names=None, covariance="nonrobust", confidence_level=0.95):
     y = np.asarray(y, dtype=float)
     x = np.asarray(x, dtype=float)

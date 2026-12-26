@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
+
 from oes_api.estimators.ols import fit_ols
+
 
 def test_ols_recovers_linear_coefficients():
     x = np.column_stack([np.ones(5), np.arange(5, dtype=float)])

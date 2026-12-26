@@ -1,9 +1,11 @@
 import os
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+
 from oes_api.catalog import list_models
-from oes_api.schemas import OLSRequest
 from oes_api.estimators.ols import fit_ols
+from oes_api.schemas import OLSRequest
 
 app = FastAPI(
     title="Open Econometric Systems API",
